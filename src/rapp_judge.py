@@ -396,9 +396,14 @@ class RAppJudge:
         armd_proposal: Optional[Dict[str, Any]],
         tasam_proposal: Optional[Dict[str, Any]],
         fallback_proposal: Optional[Dict[str, Any]] = None,
+        composition_mode: Optional[str] = None,
+        include_advisory_armd: bool = False,
     ) -> Dict[str, Any]:
         """Return a final verdict and a complete arbitration audit record."""
         priorities = deepcopy(priorities or self.priorities)
+        effective_composition_mode = str(
+            composition_mode or self.composition_mode
+        ).strip().lower()
         armd = self.normalize_proposal("armd", armd_proposal)
         tasam = self.normalize_proposal("ta_sam", tasam_proposal)
         fallback = self.normalize_proposal("rapp_policy", fallback_proposal)
@@ -416,6 +421,7 @@ class RAppJudge:
                 explicit_armd_level
                 and item["source"] == "armd"
                 and item.get("armd_safety_level") in {"CLEAR", "ADVISORY"}
+                and not include_advisory_armd
             )
         ]
         selected = None
@@ -435,7 +441,7 @@ class RAppJudge:
             # proves the network was healthy.
             if valid_assistants:
                 if (
-                    self.composition_mode in {"cooperative_hierarchy", "hierarchical", "cooperative"}
+                    effective_composition_mode in {"cooperative_hierarchy", "hierarchical", "cooperative"}
                     and len(valid_assistants) == 2
                 ):
                     selected = self._build_cooperative_proposal(armd, tasam)

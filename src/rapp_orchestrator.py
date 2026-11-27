@@ -67,6 +67,7 @@ from greenran_paths import (
     get_fixed_total_ues,
 )
 from greenran_runtime import load_runtime_config, get_xapp_transport_mode
+from rapp_conflict_manager import RAppConflictManager
 
 # Add drlexp venv to path for DRL imports
 DRL_VENV_PATH = as_str(DRL_VENV_SITE_PACKAGES)
@@ -487,6 +488,9 @@ class RappResourceOptimizer:
         self.ml_history = deque(maxlen=50)  # Mantém últimas 50 predições
         self.history_display_interval = 1  # Exibir a cada ciclo (mais frequente)
         self.app2_connectivity_history = deque(maxlen=3)
+        # Histerese de produção: trigger com ~1min sustentado, release ~5min limpo
+        self.sensor_p95_history = deque(maxlen=60)
+        self.sensor_protection_active = False
         self._resource_allocation_prev = {
             'r_ran': 0.5,
             'r_ai': 0.5,
@@ -564,6 +568,15 @@ class RappResourceOptimizer:
         
         # Data Lake (SQLite)
         self.data_lake = DataLake()
+
+        # CMF (Adamczyk & Kliks 2023). Fábrica lê GREENRAN_CMF_MODE/
+        # GREENRAN_CMF_STRATEGY com fallback para o runtime config; default
+        # "disabled" preserva exatamente o comportamento anterior.
+        self._cmf = self._build_cmf_manager()
+        if self._cmf is not None:
+            print(
+                f"[rApp] CMF ativo: mode={self._cmf.mode} strategy={self._cmf.strategy}"
+            )
         
         # Pattern Engine (ML)
         self.pattern_engine = PatternRecognition(self.data_lake)
@@ -1434,7 +1447,7 @@ class RappResourceOptimizer:
             return _is_real_pdcp_metric_row(cursor.fetchone())
         except Exception:
             return False
-    
+
     def calculate_median_latency(self, minutes=5):
         """
         Calcula a mediana da latência dos últimos N minutos.
@@ -3834,13 +3847,63 @@ class RappResourceOptimizer:
 
         vehicle_priority_active = vehicle_sla_violated or vehicle_guard_active
 
+        # Proteção do sensor (serviço sensível à potência): se o p95 do
+        # sensor estourar o piso por N amostras consecutivas, veta o ECO e
+        # devolve a potência a 100% até o sensor limpar.  Entrou na cadeia de
+        # prioridades entre VEHICLE e APP2.
+        sensor_priority_active = False
+        sensor_p95_limit_ms = float(os.environ.get('GREENRAN_SENSOR_P95_LIMIT_MS', '10.0') or 10.0)
+        if not camera_priority_active and not vehicle_priority_active:
+            try:
+                row = self.data_lake.conn.execute(
+                    "SELECT latency_p95_us FROM ue_metrics "
+                    "WHERE device_type = 'sensor' AND pdcp_provenance = 'pdcp_real' "
+                    "AND tx_pdus > 0 ORDER BY timestamp DESC LIMIT 1"
+                ).fetchone()
+                sensor_p95_ms = (float(row[0]) / 1000.0) if row and row[0] is not None else None
+            except Exception:
+                sensor_p95_ms = None
+            if sensor_p95_ms is not None:
+                self.sensor_p95_history.append(sensor_p95_ms)
+                hist = list(self.sensor_p95_history)
+                bad_streak = 0
+                for x in reversed(hist):
+                    if x >= sensor_p95_limit_ms:
+                        bad_streak += 1
+                    else:
+                        break
+                clean_streak = 0
+                for x in reversed(hist):
+                    if x < sensor_p95_limit_ms:
+                        clean_streak += 1
+                    else:
+                        break
+                if not self.sensor_protection_active and bad_streak >= 12:
+                    self.sensor_protection_active = True
+                    print(f"\033[1;31m[rApp] SENSOR P95 PROTECTION: ativada ({sensor_p95_ms:.1f}ms >= {sensor_p95_limit_ms:.1f}ms, {bad_streak} amostras)\033[0m")
+                elif self.sensor_protection_active and clean_streak >= 60:
+                    self.sensor_protection_active = False
+                    print(f"\033[1;32m[rApp] SENSOR P95 PROTECTION: liberada ({clean_streak} amostras limpas) — ECO retoma\033[0m")
+                if self.sensor_protection_active:
+                    decision['energy_saver'] = 'BLOCKED'
+                    decision['action'] = 'FULL_POWER'
+                    decision['reason'] = (
+                        f"SENSOR P95 PROTECTION: sensor p95 {sensor_p95_ms:.1f}ms >= "
+                        f"{sensor_p95_limit_ms:.1f}ms — protegendo serviço sensível à potência "
+                        "(proteção ativa)"
+                    )
+                    decision['priority_violation'] = 'sensor_p95_protection'
+                    decision['confidence'] = 0.9
+                    sensor_priority_active = True
+                    self.stats['sla_violations'] += 1
+
         app2_metrics = self._get_app2_gateway_metrics()
         decision['app2_metrics'] = app2_metrics
 
         app2_sla_violated = False
         app2_guard_active = False
 
-        if not camera_priority_active and not vehicle_priority_active and app2_metrics.get('available'):
+        if not camera_priority_active and not vehicle_priority_active and not sensor_priority_active and app2_metrics.get('available'):
             connected_ratio = float(app2_metrics.get('connected_ratio', 1.0) or 0)
             packet_loss = float(app2_metrics.get('packet_loss_percent', 0) or 0)
             delivery_success = float(app2_metrics.get('delivery_success_percent', 100) or 0)
@@ -5048,6 +5111,8 @@ class RappResourceOptimizer:
                 armd_proposal=armd_proposal,
                 tasam_proposal=tasam_proposal,
                 fallback_proposal=live_fallback,
+                composition_mode='competitive',
+                include_advisory_armd=False,
             )
             if full_control_mode:
                 # Keep the categorical Judge decision for audit/comparison,
@@ -5947,6 +6012,8 @@ class RappResourceOptimizer:
             decision.get('rapp_live_power_percent'),
         )
         for value in candidates:
+            if value is None:
+                continue
             try:
                 return self._canonical_energy_command_power(value)
             except (TypeError, ValueError):
@@ -8319,6 +8386,79 @@ class RappResourceOptimizer:
         self._pending_judge_decisions = []
         return False
 
+    # ------------------------------------------------------------------
+    # CMF (Adamczyk & Kliks 2023): ciclo do artigo no pipeline do rApp
+    # ------------------------------------------------------------------
+    def _build_cmf_manager(self):
+        """Cria o CMF manager quando o modo não é disabled; senão None.
+
+        ``disabled`` não instancia CD Agent nem CR Agent — o ciclo do rApp
+        segue bit a bit o comportamento anterior.
+        """
+        try:
+            manager = RAppConflictManager.from_environment()
+        except Exception as exc:
+            print(f"[rApp] CMF desativado por erro de configuração: {exc}")
+            return None
+        if getattr(manager, "mode", "disabled") == "disabled":
+            return None
+        try:
+            manager.note_metrics_from_decision({})  # warm-path check
+        except Exception as exc:
+            print(f"[rApp] CMF com erro no CD Agent: {exc}")
+            return None
+        return manager
+
+    def _run_cmf_cycle(self, decision, slicer_intent, energy_intent, vehicle_intent):
+        """Executa o ciclo CMF do artigo para uma decisão do rApp.
+
+        Ordem (Fig. 3/4 do artigo):
+        1. PMon observa os KPIs de serviço do snapshot corrente;
+        2. mensagens de controle (service_guard/energy_saver) → DCD/ICD
+           (pre-action) e ImCD (post-action, counters);
+        3. CR Agent resolve (allow/modify/block) por GREENRAN_CMF_STRATEGY;
+        4. resultado completo vai para ``decision['rapp_cmf_result_json']``.
+
+        Nunca lança exceção — falha do CMF degrada para decisão do baseline.
+        """
+        if self._cmf is None:
+            return None
+        try:
+            self._cmf.note_metrics_from_decision(decision)
+            result = self._cmf.process_control_messages(
+                decision,
+                slicer_intent=slicer_intent,
+                energy_intent=energy_intent,
+                vehicle_intent=vehicle_intent,
+                cycle=self.cycle,
+            )
+            decision.setdefault('cmf_mode', self._cmf.mode)
+            decision['cmf_strategy'] = self._cmf.strategy
+            decision['cmf_classification'] = result.get('classification', 'none')
+            decision['cmf_classification_source'] = result.get('classification_source', 'none')
+            decision['cmf_verdict'] = result.get('verdict', 'allowed')
+            stats_counts = {
+                'cmf_shadow_conflicts': 0,
+                'cmf_standalone_blocked': 0,
+                'cmf_standalone_modified': 0,
+            }
+            for key, value in stats_counts.items():
+                self.stats[key] = self.stats.get(key, 0)
+            if result.get('resolution_applied'):
+                if result.get('verdict') == 'blocked':
+                    self.stats['cmf_standalone_blocked'] += 1
+                elif result.get('verdict') == 'modified':
+                    self.stats['cmf_standalone_modified'] += 1
+            if self._cmf.mode in {'standalone', 'shadow'} and (
+                result.get('classification') != 'none'
+            ):
+                self.stats['cmf_shadow_conflicts'] += 1
+            return result
+        except Exception as exc:
+            print(f"[rApp] CMF cycle error (degradado para baseline): {exc}")
+            decision['cmf_error'] = str(exc)
+            return None
+
     def record_decision(self, decision):
         """Registra decisão no Data Lake e log estruturado."""
         decision_id = self.data_lake.record_decision(decision)
@@ -8329,7 +8469,28 @@ class RappResourceOptimizer:
         try:
             ml_prediction = decision.get('ml_rf_prediction', {})
             drl_prediction = decision.get('drl_prediction', {})
+            # CMF: rastreabilidade por decisao no JSONL. O classificador/resolvedor
+            # ja grava cmf_classification/cmf_verdict no decision; o resultado
+            # completo (classification_article, implicit_conflicts, resolution)
+            # esta serializado em rapp_cmf_result_json.
+            _cmf_full = {}
+            try:
+                _cmf_full = json.loads(decision.get('rapp_cmf_result_json') or '{}') or {}
+            except Exception:
+                _cmf_full = {}
+
             log_entry = {
+                'cmf_mode': decision.get('cmf_mode', ''),
+                'cmf_strategy': decision.get('cmf_strategy', ''),
+                'cmf_classification': decision.get('cmf_classification', 'none'),
+                'cmf_classification_source': decision.get('cmf_classification_source', 'none'),
+                'cmf_verdict': decision.get('cmf_verdict', 'allowed'),
+                'cmf_classification_article': _cmf_full.get('classification_article', 'none'),
+                'cmf_classification_legacy': _cmf_full.get('classification_legacy', 'none'),
+                'cmf_conflict_types': [c.get('type') for c in (_cmf_full.get('conflicts') or [])],
+                'cmf_implicit_conflicts': len(_cmf_full.get('implicit_conflicts') or []),
+                'cmf_resolution': _cmf_full.get('resolution', 'baseline_unchanged'),
+                'cmf_resolution_applied': bool(_cmf_full.get('resolution_applied', False)),
                 'decision_id': decision.get('decision_id'),
                 'snapshot_sequence_id': decision.get('snapshot_sequence_id'),
                 'pairing_schedule_id': decision.get('pairing_schedule_id', ''),
@@ -8968,6 +9129,18 @@ class RappResourceOptimizer:
             # observação real disponível. Isso evita premiar um ARMD
             # conservador apenas por ter imposto um veto preventivo.
             self._observe_pending_judge_outcome(decision)
+
+            # 3.0 CMF (Adamczyk & Kliks 2023): DCD/ICD/ImCD sobre as
+            # mensagens de controle do ciclo e CR Agent (allow/modify/
+            # block) — o veredito pode mutar a decisão de atuação ANTES
+            # do caminho E2; modo disabled/shadow não altera nada.
+            cmf_result = self._run_cmf_cycle(
+                decision, slicer_intent, energy_intent, vehicle_intent
+            )
+            if cmf_result is not None:
+                decision['rapp_cmf_result_json'] = json.dumps(
+                    cmf_result, ensure_ascii=False, sort_keys=True
+                )
             
             # 3.1 Controla xApps baseado na decisão
             xapp_status = self.decide_xapp_activation(decision)

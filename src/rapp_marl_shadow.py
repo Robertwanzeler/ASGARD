@@ -948,6 +948,28 @@ class MARLShadowRuntimeEvaluator:
         # knob, restricted to non-critical states; HARD_VETO/BLOCKED still
         # takes the branch above and remains at full power.  Frozen and
         # historical campaigns do not set this variable.
+        # Optional deterministic demonstration sequence.  It is deliberately
+        # opt-in and still cannot bypass the BLOCKED branch above, so a demo
+        # can show multiple savings stages without weakening the safety gate.
+        sequence_raw = os.environ.get('GREENRAN_TASAM_ECONOMIC_BOOTSTRAP_SEQUENCE', '').strip()
+        if sequence_raw and category in {'ALLOWED', 'CONDITIONAL'}:
+            try:
+                sequence = [float(item.strip()) for item in sequence_raw.split(',') if item.strip()]
+            except (TypeError, ValueError):
+                sequence = []
+            sequence = [value for value in sequence if value in {25.0, 60.0, 100.0}]
+            if sequence:
+                index = int(getattr(self, '_economic_demo_sequence_index', 0))
+                self._economic_demo_sequence_index = index + 1
+                bootstrap_power = sequence[index % len(sequence)]
+                return {
+                    'enabled': True,
+                    'power_percent': bootstrap_power,
+                    'intent': 'ECO_25' if bootstrap_power == 25.0 else 'REDUCE_60' if bootstrap_power == 60.0 else 'FULL_POWER',
+                    'source': 'economic_demo_sequence',
+                    'demo_sequence': sequence,
+                    'demo_sequence_index': index,
+                }
         bootstrap = os.environ.get('GREENRAN_TASAM_ECONOMIC_BOOTSTRAP_POWER', '').strip()
         if bootstrap and category in {'ALLOWED', 'CONDITIONAL'}:
             try:

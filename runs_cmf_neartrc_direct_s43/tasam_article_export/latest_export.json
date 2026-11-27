@@ -1,0 +1,162 @@
+{
+  "schema": "greenran.tasam_article_live_export.v1",
+  "db": "/home/robert/orange_nuclear/runs_cmf_neartrc_direct_s43/rapp_data_lake.db",
+  "generated_at": "2026-11-24T18:05:00.221357+00:00",
+  "raw_export": {
+    "trace_jsonl": "/home/robert/orange_nuclear/runs_cmf_neartrc_direct_s43/tasam_article_export/tasam_article_trace.jsonl",
+    "summary_json": "/home/robert/orange_nuclear/runs_cmf_neartrc_direct_s43/tasam_article_export/tasam_article_export_summary.json",
+    "command": [
+      "/usr/bin/python3",
+      "/home/robert/orange_nuclear/scripts/export_tasam_article_dataset.py",
+      "--db",
+      "/home/robert/orange_nuclear/runs_cmf_neartrc_direct_s43/rapp_data_lake.db",
+      "--output-jsonl",
+      "/home/robert/orange_nuclear/runs_cmf_neartrc_direct_s43/tasam_article_export/tasam_article_trace.jsonl",
+      "--summary-json",
+      "/home/robert/orange_nuclear/runs_cmf_neartrc_direct_s43/tasam_article_export/tasam_article_export_summary.json",
+      "--limit",
+      "20000",
+      "--include-invalid"
+    ],
+    "summary": {
+      "schema": "greenran.tasam_article_dataset_summary.v1",
+      "db": "/home/robert/orange_nuclear/runs_cmf_neartrc_direct_s43/rapp_data_lake.db",
+      "output_jsonl": "/home/robert/orange_nuclear/runs_cmf_neartrc_direct_s43/tasam_article_export/tasam_article_trace.jsonl",
+      "candidate_snapshots": 222,
+      "written_transitions": 221,
+      "skipped_invalid_transitions": 0,
+      "written_invalid_transitions": 2,
+      "stage_counts": {
+        "baseline_healthy": 18,
+        "camera_overload": 34,
+        "mixed_overload": 54,
+        "background_overload": 33,
+        "recovery_window": 27,
+        "camera_overload_repeat": 23,
+        "final_recovery": 32
+      },
+      "decision_counts": {
+        "ALLOWED": 1,
+        "BLOCKED": 220
+      },
+      "judge_feedback_observed": 0,
+      "judge_feedback_coverage": 0.0,
+      "real_category_matrix": {},
+      "real_category_errors": 0,
+      "real_category_accuracy": 0.0,
+      "nominal_category_matrix": {},
+      "nominal_category_matches": 0,
+      "nominal_category_evaluated": 0,
+      "nominal_category_accuracy": 0.0,
+      "stage_boundary_feedback": 0,
+      "reward_source_counts": {
+        "article_network_reward_unobserved_judge": 221
+      },
+      "credit_assignment_counts": {
+        "unobserved": 221
+      },
+      "tasam_credit_mean": 0.0,
+      "economic_action_contract_counts": {
+        "legacy": 221
+      },
+      "economic_eligible_transitions": 0,
+      "economic_ineligible_reasons": {},
+      "armd_policy": "read_only_context_no_runtime_mutation",
+      "include_invalid": true
+    }
+  },
+  "trainable_export": {
+    "trace_jsonl": "/home/robert/orange_nuclear/runs_cmf_neartrc_direct_s43/tasam_article_export/rapp_online_trainable_trace.jsonl",
+    "summary_json": "/home/robert/orange_nuclear/runs_cmf_neartrc_direct_s43/tasam_article_export/rapp_online_trainable_summary.json",
+    "command": [
+      "/usr/bin/python3",
+      "/home/robert/orange_nuclear/scripts/filter_tasam_trace.py",
+      "--input-jsonl",
+      "/home/robert/orange_nuclear/runs_cmf_neartrc_direct_s43/tasam_article_export/tasam_article_trace.jsonl",
+      "--output-jsonl",
+      "/home/robert/orange_nuclear/runs_cmf_neartrc_direct_s43/tasam_article_export/rapp_online_trainable_trace.jsonl",
+      "--summary-json",
+      "/home/robert/orange_nuclear/runs_cmf_neartrc_direct_s43/tasam_article_export/rapp_online_trainable_summary.json",
+      "--profile",
+      "rapp_online_trainable"
+    ],
+    "summary": {
+      "schema": "greenran.tasam_trace_filter_summary.v1",
+      "input_jsonl": "/home/robert/orange_nuclear/runs_cmf_neartrc_direct_s43/tasam_article_export/tasam_article_trace.jsonl",
+      "output_jsonl": "/home/robert/orange_nuclear/runs_cmf_neartrc_direct_s43/tasam_article_export/rapp_online_trainable_trace.jsonl",
+      "profile": "rapp_online_trainable",
+      "rules": {
+        "allowed_stages": [
+          "allowed_bootstrap",
+          "allowed_recovery",
+          "allowed_stable",
+          "app2_blocked",
+          "app2_conditional",
+          "camera_blocked",
+          "camera_conditional",
+          "vehicle_blocked",
+          "vehicle_conditional"
+        ],
+        "require_valid": true,
+        "require_pdcp_real": true,
+        "require_proxy_free": true,
+        "since_ts": 1782930635,
+        "require_metrics": true,
+        "require_next_metrics": true,
+        "require_next_state": false,
+        "require_judge_feedback": false,
+        "expected_stage_decisions": {
+          "allowed_bootstrap": "ALLOWED",
+          "allowed_stable": "ALLOWED",
+          "camera_conditional": "CONDITIONAL",
+          "camera_blocked": "BLOCKED",
+          "vehicle_conditional": "CONDITIONAL",
+          "vehicle_blocked": "BLOCKED",
+          "app2_conditional": "CONDITIONAL",
+          "app2_blocked": "BLOCKED",
+          "allowed_recovery": "ALLOWED"
+        },
+        "max_p95_ms": null,
+        "max_cvar_ms": null
+      },
+      "rows_before": 221,
+      "rows_after": 0,
+      "drop_ratio": 1.0,
+      "drop_reasons": {
+        "unexpected_stage": 221
+      },
+      "stage_counts_before": {
+        "baseline_healthy": 18,
+        "camera_overload": 34,
+        "mixed_overload": 54,
+        "background_overload": 33,
+        "recovery_window": 27,
+        "camera_overload_repeat": 23,
+        "final_recovery": 32
+      },
+      "stage_counts_after": {},
+      "decision_counts_before": {
+        "ALLOWED": 1,
+        "BLOCKED": 220
+      },
+      "decision_counts_after": {},
+      "stage_purity_after": {},
+      "kept_metrics_ms": {
+        "latency_p95": {
+          "count": 0,
+          "mean": 0.0,
+          "p50": 0.0,
+          "p95": 0.0,
+          "max": 0.0
+        },
+        "cvar": {
+          "count": 0,
+          "mean": 0.0,
+          "p50": 0.0,
+          "p95": 0.0,
+          "max": 0.0
+        }
+      }
+    }
+  }
+}

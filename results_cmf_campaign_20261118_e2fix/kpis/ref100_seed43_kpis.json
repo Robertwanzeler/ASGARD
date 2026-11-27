@@ -1,0 +1,77 @@
+{
+  "energy": {
+    "available": true,
+    "cells": {
+      "2": {
+        "base_j": 32553.9,
+        "base_time_s": 18.0,
+        "delta_j": 186160.1,
+        "final_j": 218714.0,
+        "final_time_s": 119.9,
+        "model_power_pct_mean": 100,
+        "n_samples_window": 12,
+        "tx_power_pct_max": 100,
+        "tx_power_pct_mean": 100,
+        "tx_power_pct_min": 100
+      },
+      "3": {
+        "base_j": 12447.0,
+        "base_time_s": 18.0,
+        "delta_j": 70559.3,
+        "final_j": 83006.3,
+        "final_time_s": 119.9,
+        "model_power_pct_mean": 100,
+        "n_samples_window": 12,
+        "tx_power_pct_max": 100,
+        "tx_power_pct_mean": 100,
+        "tx_power_pct_min": 100
+      },
+      "4": {
+        "base_j": 14985.7,
+        "base_time_s": 18.0,
+        "delta_j": 80491.90000000001,
+        "final_j": 95477.6,
+        "final_time_s": 119.9,
+        "model_power_pct_mean": 100,
+        "n_samples_window": 12,
+        "tx_power_pct_max": 100,
+        "tx_power_pct_mean": 100,
+        "tx_power_pct_min": 100
+      }
+    },
+    "reason": null,
+    "total_kj_window": 337.21130000000005
+  },
+  "label": "ref100_seed43",
+  "lake": {
+    "power": {},
+    "reason": "sem rapp_data_lake.db",
+    "sla": {}
+  },
+  "pdcp": {
+    "available": true,
+    "latency_ms": {
+      "max": 18.0839,
+      "mean": 1.0480137522058823,
+      "median": 1.0090999999999999,
+      "min": 0.764513,
+      "n": 20400,
+      "p95": 1.2477519999999993,
+      "p99": 1.9560645999999835
+    },
+    "loss": {
+      "aggregated_pct": 0.020994282584703216,
+      "n_ues": 20,
+      "per_ue_max_pct": 0.6378176822686684,
+      "per_ue_mean_pct": 0.10897073882877512,
+      "rx_packets": 1204837,
+      "tx_packets": 1205090
+    },
+    "n_rows_window": 20400
+  },
+  "run_dir": "runs_cmf_campaign_20261118_e2fix/ref100_seed43",
+  "window_s": [
+    18.0,
+    120.0
+  ]
+}

@@ -90,6 +90,45 @@ def state_power_w(calibration: dict[str, Any], ru_count: int, mmwave_count: int,
     return total
 
 
+def virtual_infrastructure_power_w(
+    calibration: dict[str, Any], *, ru_count: int, mmwave_count: int,
+    du_count: int = 1, ue_count: int = 0, throughput_mbps: float = 0.0,
+    power_percent: float = 100.0,
+) -> float:
+    """Estimate total infrastructure power from runtime telemetry.
+
+    This is a software wattmeter: it is intentionally explicit and
+    configurable, but remains a model until its coefficients are calibrated
+    against a physical meter or vendor data.
+    """
+    components = calibration.get("virtual_components") or {}
+    level = max(0.0, min(100.0, _finite(power_percent, 100.0))) / 100.0
+    radio = state_power_w(calibration, ru_count, mmwave_count, power_percent)
+
+    du = components.get("du") or {}
+    du_idle = max(0.0, _finite(du.get("idle_w")))
+    du_dynamic = max(0.0, _finite(du.get("active_w")) - du_idle)
+    du_power = max(0, int(du_count)) * (du_idle + du_dynamic * level)
+
+    traffic_gbps = max(0.0, _finite(throughput_mbps)) / 1000.0
+    transport = components.get("transport") or {}
+    core = components.get("core") or {}
+    transport_power = max(0.0, _finite(transport.get("idle_w"))) + min(
+        traffic_gbps, max(0.001, _finite(transport.get("capacity_gbps"), 10.0))
+    ) * max(0.0, _finite(transport.get("dynamic_w_per_gbps")))
+    core_power = max(0.0, _finite(core.get("idle_w"))) + min(
+        traffic_gbps, max(0.001, _finite(core.get("capacity_gbps"), 10.0))
+    ) * max(0.0, _finite(core.get("dynamic_w_per_gbps")))
+
+    ue = components.get("ue") or {}
+    ue_idle = max(0.0, _finite(ue.get("idle_w")))
+    ue_dynamic = max(0.0, _finite(ue.get("dynamic_w")))
+    ue_capacity = max(0.001, _finite(ue.get("capacity_mbps"), 50.0))
+    ue_utilization = min(1.0, max(0.0, _finite(throughput_mbps)) / (max(1, int(ue_count)) * ue_capacity))
+    ue_power = max(0, int(ue_count)) * (ue_idle + ue_dynamic * ue_utilization)
+    return radio + du_power + transport_power + core_power + ue_power
+
+
 def observed_radio_power_w(calibration: dict[str, Any], power_percent: float) -> float:
     """Model the configured combined radio unit for native observations.
 

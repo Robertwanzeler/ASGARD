@@ -101,6 +101,8 @@ class MmWaveEnbMac : public Object
     struct MmWaveSchedTraceInfo
     {
         uint8_t m_ccId; //!< The Component Carrier ID
+        uint16_t m_cellId; //!< The serving cell ID
+        uint32_t m_symbolsPerSlot; //!< Available symbols in the scheduled slot
         MmWaveMacSchedSapUser::SchedConfigIndParameters
             m_indParam; //!< Structure containing all the scheduling decisions
     };

@@ -4,9 +4,16 @@ Simple push App2 to InfluxDB - Direct execution (CORRIGIDO)
 """
 
 import json
+import os
+import sys
 import time
 import requests
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+from greenran_runtime import get_influx_credentials, load_runtime_config
+
+INFLUX_AUTH = get_influx_credentials(load_runtime_config())
 
 STATE_DIR = Path("/tmp")
 APP2_MONITORING_FILE = STATE_DIR / "app2_monitoramento" / "monitoring_snapshot.json"
@@ -51,7 +58,12 @@ def main():
     # Send to InfluxDB
     url = "http://localhost:8086/write?db=influx"
     try:
-        response = requests.post(url, data=line, timeout=5)
+        response = requests.post(
+            url,
+            data=line,
+            auth=INFLUX_AUTH if INFLUX_AUTH[0] else None,
+            timeout=5,
+        )
         print(f"Status: {response.status_code}")
         if response.status_code == 204:
             print("OK - Dados enviados!")

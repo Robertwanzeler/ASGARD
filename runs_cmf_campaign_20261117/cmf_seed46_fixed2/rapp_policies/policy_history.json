@@ -1,0 +1,98 @@
+[
+  {
+    "timestamp": 1794945354,
+    "datetime": "2026-11-17T16:55:54.296224",
+    "type": "energy",
+    "policy_id": "energy_1794945354296",
+    "status": "ALLOWED",
+    "acked": false
+  },
+  {
+    "timestamp": 1794945354,
+    "datetime": "2026-11-17T16:55:54.296678",
+    "type": "slice",
+    "policy_id": "slice_1794945354296",
+    "status": "BALANCED",
+    "acked": false
+  },
+  {
+    "timestamp": 1794945369,
+    "datetime": "2026-11-17T16:56:09.714328",
+    "type": "energy",
+    "policy_id": "energy_1794945369714",
+    "status": "BLOCKED",
+    "acked": false
+  },
+  {
+    "timestamp": 1794945369,
+    "datetime": "2026-11-17T16:56:09.714606",
+    "type": "slice",
+    "policy_id": "slice_1794945369714",
+    "status": "BALANCED",
+    "acked": false
+  },
+  {
+    "timestamp": 1794945384,
+    "datetime": "2026-11-17T16:56:24.724628",
+    "type": "energy",
+    "policy_id": "energy_1794945384724",
+    "status": "BLOCKED",
+    "acked": false
+  },
+  {
+    "timestamp": 1794945384,
+    "datetime": "2026-11-17T16:56:24.724737",
+    "type": "slice",
+    "policy_id": "slice_1794945384724",
+    "status": "BALANCED",
+    "acked": false
+  },
+  {
+    "timestamp": 1794945399,
+    "datetime": "2026-11-17T16:56:39.771458",
+    "type": "energy",
+    "policy_id": "energy_1794945399771",
+    "status": "CONDITIONAL",
+    "acked": false
+  },
+  {
+    "timestamp": 1794945399,
+    "datetime": "2026-11-17T16:56:39.771769",
+    "type": "slice",
+    "policy_id": "slice_1794945399771",
+    "status": "BALANCED",
+    "acked": false
+  },
+  {
+    "timestamp": 1794945414,
+    "datetime": "2026-11-17T16:56:54.783943",
+    "type": "energy",
+    "policy_id": "energy_1794945414783",
+    "status": "CONDITIONAL",
+    "acked": false
+  },
+  {
+    "timestamp": 1794945414,
+    "datetime": "2026-11-17T16:56:54.784088",
+    "type": "slice",
+    "policy_id": "slice_1794945414784",
+    "status": "BALANCED",
+    "acked": false
+  },
+  {
+    "timestamp": 1794945434,
+    "datetime": "2026-11-17T16:57:14.798845",
+    "type": "energy",
+    "policy_id": "energy_1794945434798",
+    "status": "CONDITIONAL",
+    "acked": false
+  },
+  {
+    "timestamp": 1794945434,
+    "datetime": "2026-11-17T16:57:14.798994",
+    "type": "slice",
+    "policy_id": "slice_1794945434798",
+    "status": "BALANCED",
+    "acked": false
+  }
+]

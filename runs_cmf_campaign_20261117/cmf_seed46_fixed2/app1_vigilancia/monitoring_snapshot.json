@@ -1,0 +1,122 @@
+{
+  "app": "app1_vigilancia",
+  "updated_at": 1795488127,
+  "events": {
+    "total": 0,
+    "open": 0,
+    "validated": 0
+  },
+  "analyses": {
+    "total": 0,
+    "critical": 0,
+    "latest_camera_id": null,
+    "latest_visual_risk_score": 0.0,
+    "latest_motion_intensity": 0.0,
+    "latest_pipeline_status": "unknown",
+    "latest_camera_runtime_status": null,
+    "latest_camera_proposal_status": null
+  },
+  "videos": {
+    "uploaded": 0,
+    "valid_videos": 0,
+    "with_artifacts": 0,
+    "stored_megabytes": 0.0,
+    "latest_artifact_status": "unknown",
+    "latest_probe_status": "unknown"
+  },
+  "cameras": {
+    "total": 3,
+    "enabled": 3,
+    "bound_sources": 3,
+    "evidence_ready": 0,
+    "critical_active": 0
+  },
+  "network": {
+    "avg_latency_ms": 0.81,
+    "worst_latency_ms": 1.07,
+    "cvar_ms": 1.07,
+    "active_cameras": 3,
+    "active_ues": 20,
+    "throughput_mbps": 0.0,
+    "total_throughput_mbps": 0.0,
+    "min_camera_throughput_mbps": 0.0,
+    "avg_camera_throughput_mbps": 0.0,
+    "observed_min_camera_throughput_mbps": 0.0,
+    "max_camera_latency_ms": 0.72,
+    "avg_camera_latency_ms": 0.71,
+    "observed_max_camera_latency_ms": 0.72,
+    "camera_metrics_ready": true,
+    "camera_latency_ready": true,
+    "observed_camera_metrics": 3,
+    "camera_sla": {
+      "ready": true,
+      "active_cameras": 3,
+      "targets": {
+        "throughput_min_mbps": 25.0,
+        "throughput_guard_mbps": 30.0,
+        "latency_max_ms": 100.0,
+        "latency_guard_ms": 60.0,
+        "latency_block_ms": 80.0
+      },
+      "observed": {
+        "min_throughput_mbps": 0.0,
+        "avg_throughput_mbps": 0.0,
+        "max_latency_ms": 0.72,
+        "avg_latency_ms": 0.71,
+        "observed_cameras": 3
+      },
+      "proposal_status": "violation",
+      "proposal_compliant": false,
+      "runtime_status": "blocked",
+      "reason": "throughput m\u00ednimo 0.0 Mbps < 25 Mbps"
+    }
+  },
+  "camera_sla": {
+    "ready": true,
+    "active_cameras": 3,
+    "targets": {
+      "throughput_min_mbps": 25.0,
+      "throughput_guard_mbps": 30.0,
+      "latency_max_ms": 100.0,
+      "latency_guard_ms": 60.0,
+      "latency_block_ms": 80.0
+    },
+    "observed": {
+      "min_throughput_mbps": 0.0,
+      "avg_throughput_mbps": 0.0,
+      "max_latency_ms": 0.72,
+      "avg_latency_ms": 0.71,
+      "observed_cameras": 3
+    },
+    "proposal_status": "violation",
+    "proposal_compliant": false,
+    "runtime_status": "blocked",
+    "reason": "throughput m\u00ednimo 0.0 Mbps < 25 Mbps"
+  },
+  "policies": {
+    "energy_status": "CONDITIONAL",
+    "slice_state": "UNKNOWN",
+    "energy_action": "CONDITIONAL_REDUCE",
+    "armd": {
+      "present": true,
+      "scenario": "greenran_global_noop",
+      "domain": "global",
+      "source": "runtime_neutral",
+      "confidence": 0.0,
+      "override_applied": false,
+      "mode": "assist",
+      "reason": "no validated ARMD risk matched; neutral proposal",
+      "expected_energy_saver": "CONDITIONAL",
+      "expected_action": "FULL_POWER_GUARD",
+      "attention_level": "guard",
+      "policy_scope": [
+        "energy",
+        "slice"
+      ]
+    }
+  },
+  "links": {
+    "app1_api": "http://localhost:5100/api/monitoring",
+    "app1_ui": "http://localhost:5100"
+  }
+}

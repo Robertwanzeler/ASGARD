@@ -19,10 +19,11 @@ import requests
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 from greenran_paths import STATE_DIR, as_str
-from greenran_runtime import load_runtime_config
+from greenran_runtime import get_influx_credentials, load_runtime_config
 
 
 RUNTIME_CONFIG = load_runtime_config()
+INFLUX_AUTH = get_influx_credentials(RUNTIME_CONFIG)
 DEFAULT_INFLUX_HOST = RUNTIME_CONFIG["monitoring"]["influxdb_host"]
 DEFAULT_INFLUX_PORT = int(RUNTIME_CONFIG["monitoring"]["influxdb_port"])
 DEFAULT_INFLUX_DB = RUNTIME_CONFIG["monitoring"]["influxdb_db"]
@@ -123,7 +124,12 @@ def send_to_influx(lines, host, port, db):
     print(f"Enviando para {url}...")
     print(f"Linhas: {len(lines)}")
     try:
-        response = requests.post(url, data="\n".join(lines), timeout=5)
+        response = requests.post(
+            url,
+            data="\n".join(lines),
+            auth=INFLUX_AUTH if INFLUX_AUTH[0] else None,
+            timeout=5,
+        )
         print(f"Status: {response.status_code}")
         if response.status_code != 204 and response.text:
             print(f"Resposta InfluxDB: {response.text[:500]}")

@@ -1,0 +1,16 @@
+{
+  "pending": {
+    "energy": {
+      "timestamp": 1795117130,
+      "policy_id": "energy_1795117130263",
+      "attempts": 1,
+      "last_sent": "2026-11-19T16:38:50.270500"
+    },
+    "slice": {
+      "timestamp": 1795117130,
+      "policy_id": "slice_1795117130270",
+      "attempts": 1,
+      "last_sent": "2026-11-19T16:38:50.271663"
+    }
+  }
+}

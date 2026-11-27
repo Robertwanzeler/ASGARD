@@ -73,6 +73,7 @@ carla/
 
 # Local packaged dependencies and runtime captures
 /carla_0.9.16.tar.gz
+/secrets.env
 /venv_graphsage.tar.gz
 /docs/-greenran-oran--master.zip
 /docs/.~lock.*

@@ -56,6 +56,20 @@ class TestV8EconomicIsolation(unittest.TestCase):
         )
         self.assertEqual(optimizer._rapp_live_power_percent(decision), 60.0)
 
+    def test_rapp_live_power_falls_back_to_energy_state_when_candidates_are_missing(self):
+        optimizer = object.__new__(RappResourceOptimizer)
+        expected = {
+            "ALLOWED": 25.0,
+            "CONDITIONAL": 60.0,
+            "BLOCKED": 100.0,
+        }
+        for state, power in expected.items():
+            with self.subTest(state=state):
+                self.assertEqual(
+                    optimizer._rapp_live_power_percent({"energy_saver": state}),
+                    power,
+                )
+
     def test_hard_veto_uses_native_safety_origin_not_tasam(self):
         optimizer = object.__new__(RappResourceOptimizer)
         optimizer.send_tasam_control_bundle = Mock(return_value=True)

@@ -31,16 +31,17 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 from greenran_paths import NS3_DIR, as_str
-from greenran_runtime import load_runtime_config
+from greenran_runtime import get_influx_credentials, load_runtime_config
 
 RUNTIME_CONFIG = load_runtime_config()
+_INFLUX_USER, _INFLUX_PASSWORD = get_influx_credentials(RUNTIME_CONFIG)
 
 # Configurações padrão
 DEFAULT_INFLUX_HOST = RUNTIME_CONFIG["monitoring"]["influxdb_host"]
 DEFAULT_INFLUX_PORT = int(RUNTIME_CONFIG["monitoring"]["influxdb_port"])
 DEFAULT_INFLUX_DB = RUNTIME_CONFIG["monitoring"]["influxdb_db"]
-DEFAULT_INFLUX_USER = os.getenv("GREENRAN_INFLUXDB_USER", "")
-DEFAULT_INFLUX_PASSWORD = os.getenv("GREENRAN_INFLUXDB_PASSWORD", "")
+DEFAULT_INFLUX_USER = os.getenv("GREENRAN_INFLUXDB_USER", "") or _INFLUX_USER
+DEFAULT_INFLUX_PASSWORD = os.getenv("GREENRAN_INFLUXDB_PASSWORD", "") or _INFLUX_PASSWORD
 DEFAULT_INTERVAL = int(RUNTIME_CONFIG["monitoring"]["push_interval_seconds"])
 DEFAULT_STATS_DIR = as_str(NS3_DIR)
 
@@ -74,6 +75,7 @@ class InfluxDBPusher:
                 self.write_url,
                 data=data,
                 headers={"Content-Type": "application/octet-stream"},
+                auth=(self.user, self.password) if self.user else None,
                 timeout=5
             )
             return response.status_code == 204

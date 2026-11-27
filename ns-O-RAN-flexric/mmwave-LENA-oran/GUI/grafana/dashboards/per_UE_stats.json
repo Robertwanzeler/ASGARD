@@ -1,30 +1,58 @@
 {
   "annotations": {
-    "list": [
-      {
-        "builtIn": 1,
-        "datasource": "-- Grafana --",
-        "enable": true,
-        "hide": true,
-        "iconColor": "rgba(0, 211, 255, 1)",
-        "name": "Annotations & Alerts",
-        "type": "dashboard"
-      }
-    ]
+    "list": []
   },
-  "editable": true,
-  "gnetId": null,
-  "graphTooltip": 0,
-  "links": [],
+  "editable": false,
+  "graphTooltip": 1,
   "panels": [
     {
-      "datasource": null,
+      "id": 1,
+      "type": "text",
+      "title": "Telemetria do run",
+      "gridPos": {
+        "h": 3,
+        "w": 24,
+        "x": 0,
+        "y": 0
+      },
+      "options": {
+        "mode": "markdown",
+        "content": "### Visão operacional por serviço\nDados históricos reais do experimento. Câmeras, sensores e veículos são comparados sem preencher lacunas com valores estimados."
+      }
+    },
+    {
+      "id": 2,
+      "type": "timeseries",
+      "title": "Latência P95 máxima por serviço",
+      "description": "Maior P95 observado entre os UEs de cada serviço.",
+      "gridPos": {
+        "h": 9,
+        "w": 12,
+        "x": 0,
+        "y": 3
+      },
       "fieldConfig": {
         "defaults": {
+          "unit": "ms",
+          "min": 0,
+          "max": 20,
           "color": {
-            "mode": "thresholds"
+            "mode": "palette-classic"
           },
-          "mappings": [],
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 12,
+            "showPoints": "never",
+            "spanNulls": false,
+            "axisPlacement": "auto",
+            "scaleDistribution": {
+              "type": "linear"
+            },
+            "thresholdsStyle": {
+              "mode": "line"
+            }
+          },
           "thresholds": {
             "mode": "absolute",
             "steps": [
@@ -33,26 +61,580 @@
                 "value": null
               },
               {
+                "color": "yellow",
+                "value": 50
+              },
+              {
                 "color": "red",
-                "value": 80
+                "value": 100
               }
             ]
           }
         },
         "overrides": []
       },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": null,
+          "rawQuery": true,
+          "alias": "$tag_service",
+          "query": "SELECT max(\"latency_p95_ms\") FROM \"greenran_service_metrics\" WHERE $timeFilter GROUP BY time($__interval), \"service\" fill(none)"
+        }
+      ]
+    },
+    {
+      "id": 21,
+      "type": "timeseries",
+      "title": "Câmera · latência baseline x TA-SAM",
+      "description": "Compara o maior p95 entre os UEs de câmera em cada lado: período de referência a 100% (baseline) contra as amostras observadas com TA-SAM. Mesma estatística e evidência própria do serviço.",
       "gridPos": {
         "h": 9,
-        "w": 11,
-        "x": 0,
-        "y": 0
+        "w": 12,
+        "x": 12,
+        "y": 3
       },
-      "id": 10,
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ms",
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "showPoints": "never",
+            "spanNulls": true
+          },
+          "min": 0,
+          "max": 3
+        },
+        "overrides": []
+      },
       "options": {
-        "colorMode": "value",
-        "graphMode": "area",
-        "justifyMode": "auto",
-        "orientation": "auto",
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull",
+            "min",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": null,
+          "rawQuery": true,
+          "alias": "P95 máximo · Baseline (100%, sem ASGARD)",
+          "query": "SELECT MOVING_AVERAGE(max(\"baseline_latency_ms\"), 3) FROM \"greenran_service_economics\" WHERE \"service\" = 'camera' AND $timeFilter GROUP BY time($__interval) fill(previous)"
+        },
+        {
+          "refId": "B",
+          "datasource": null,
+          "rawQuery": true,
+          "alias": "P95 máximo · TA-SAM observado",
+          "query": "SELECT MOVING_AVERAGE(max(\"latency_p95_ms\"), 3) FROM \"greenran_service_metrics\" WHERE \"service\" = 'camera' AND $timeFilter GROUP BY time($__interval) fill(none)"
+        }
+      ]
+    },
+    {
+      "id": 22,
+      "type": "timeseries",
+      "title": "Sensor · latência baseline x TA-SAM",
+      "description": "Compara o maior p95 entre os UEs sensores em cada lado: período de referência a 100% (baseline) contra as amostras observadas com TA-SAM. Mesma estatística e evidência própria do serviço.",
+      "gridPos": {
+        "h": 9,
+        "w": 12,
+        "x": 0,
+        "y": 12
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ms",
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "showPoints": "never",
+            "spanNulls": true
+          },
+          "min": 0,
+          "max": 20
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull",
+            "min",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": null,
+          "rawQuery": true,
+          "alias": "P95 máximo · Baseline (100%, sem ASGARD)",
+          "query": "SELECT MOVING_AVERAGE(max(\"baseline_latency_ms\"), 3) FROM \"greenran_service_economics\" WHERE \"service\" = 'sensor' AND $timeFilter GROUP BY time($__interval) fill(previous)"
+        },
+        {
+          "refId": "B",
+          "datasource": null,
+          "rawQuery": true,
+          "alias": "P95 máximo · TA-SAM observado",
+          "query": "SELECT MOVING_AVERAGE(max(\"latency_p95_ms\"), 3) FROM \"greenran_service_metrics\" WHERE \"service\" = 'sensor' AND $timeFilter GROUP BY time($__interval) fill(none)"
+        }
+      ]
+    },
+    {
+      "id": 23,
+      "type": "timeseries",
+      "title": "Veículo · latência baseline x TA-SAM",
+      "description": "Compara o maior p95 entre os UEs de veículo em cada lado: período de referência a 100% (baseline) contra as amostras observadas com TA-SAM. Mesma estatística e evidência própria do serviço.",
+      "gridPos": {
+        "h": 9,
+        "w": 12,
+        "x": 12,
+        "y": 12
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ms",
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "showPoints": "never",
+            "spanNulls": true
+          },
+          "min": 0,
+          "max": 8
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull",
+            "min",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": null,
+          "rawQuery": true,
+          "alias": "P95 máximo · Baseline (100%, sem ASGARD)",
+          "query": "SELECT MOVING_AVERAGE(max(\"baseline_latency_ms\"), 3) FROM \"greenran_service_economics\" WHERE \"service\" = 'vehicle' AND $timeFilter GROUP BY time($__interval) fill(previous)"
+        },
+        {
+          "refId": "B",
+          "datasource": null,
+          "rawQuery": true,
+          "alias": "P95 máximo · TA-SAM observado",
+          "query": "SELECT MOVING_AVERAGE(max(\"latency_p95_ms\"), 3) FROM \"greenran_service_metrics\" WHERE \"service\" = 'vehicle' AND $timeFilter GROUP BY time($__interval) fill(none)"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "type": "timeseries",
+      "title": "Throughput PDCP entregue por serviço",
+      "description": "Soma do throughput registrado nos UEs de cada serviço.",
+      "gridPos": {
+        "h": 9,
+        "w": 12,
+        "x": 0,
+        "y": 21
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "Mbits",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 12,
+            "showPoints": "never",
+            "spanNulls": false,
+            "axisPlacement": "auto",
+            "scaleDistribution": {
+              "type": "linear"
+            },
+            "thresholdsStyle": {
+              "mode": "off"
+            }
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": null,
+          "rawQuery": true,
+          "alias": "$tag_service",
+          "query": "SELECT mean(\"throughput_mbps\") FROM \"greenran_service_metrics\" WHERE $timeFilter GROUP BY time($__interval), \"service\" fill(none)"
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "type": "timeseries",
+      "title": "Perda máxima de pacotes por serviço",
+      "description": "Maior perda de pacotes registrada entre os UEs de cada serviço.",
+      "gridPos": {
+        "h": 9,
+        "w": 12,
+        "x": 12,
+        "y": 21
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 12,
+            "showPoints": "never",
+            "spanNulls": false,
+            "axisPlacement": "auto",
+            "scaleDistribution": {
+              "type": "linear"
+            },
+            "thresholdsStyle": {
+              "mode": "line"
+            }
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "yellow",
+                "value": 1
+              },
+              {
+                "color": "red",
+                "value": 3
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": null,
+          "rawQuery": true,
+          "alias": "$tag_service",
+          "query": "SELECT max(\"packet_loss_pct\") FROM \"greenran_service_metrics\" WHERE $timeFilter GROUP BY time($__interval), \"service\" fill(none)"
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "type": "timeseries",
+      "title": "Jitter máximo por serviço",
+      "description": "Maior jitter registrado entre os UEs de cada serviço.",
+      "gridPos": {
+        "h": 9,
+        "w": 12,
+        "x": 0,
+        "y": 30
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ms",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 12,
+            "showPoints": "never",
+            "spanNulls": false,
+            "axisPlacement": "auto",
+            "scaleDistribution": {
+              "type": "linear"
+            },
+            "thresholdsStyle": {
+              "mode": "off"
+            }
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": null,
+          "rawQuery": true,
+          "alias": "$tag_service",
+          "query": "SELECT max(\"jitter_ms\") FROM \"greenran_service_metrics\" WHERE $timeFilter GROUP BY time($__interval), \"service\" fill(none)"
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "type": "timeseries",
+      "title": "Buffer PDCP médio por serviço",
+      "description": "Média do backlog registrado; zero representa ausência de fila no snapshot.",
+      "gridPos": {
+        "h": 9,
+        "w": 12,
+        "x": 12,
+        "y": 30
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "kbytes",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 12,
+            "showPoints": "never",
+            "spanNulls": false,
+            "axisPlacement": "auto",
+            "scaleDistribution": {
+              "type": "linear"
+            },
+            "thresholdsStyle": {
+              "mode": "off"
+            }
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": null,
+          "rawQuery": true,
+          "alias": "$tag_service",
+          "query": "SELECT mean(\"backlog_kb\") FROM \"greenran_service_metrics\" WHERE $timeFilter GROUP BY time($__interval), \"service\" fill(none)"
+        }
+      ]
+    },
+    {
+      "id": 7,
+      "type": "timeseries",
+      "title": "PDUs transmitidas por serviço",
+      "description": "Volume PDCP transmitido por snapshot, agregado por serviço.",
+      "gridPos": {
+        "h": 9,
+        "w": 12,
+        "x": 0,
+        "y": 39
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 12,
+            "showPoints": "never",
+            "spanNulls": false,
+            "axisPlacement": "auto",
+            "scaleDistribution": {
+              "type": "linear"
+            },
+            "thresholdsStyle": {
+              "mode": "off"
+            }
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": null,
+          "rawQuery": true,
+          "alias": "$tag_service",
+          "query": "SELECT mean(\"pdcp_tx_pdus\") FROM \"greenran_service_metrics\" WHERE $timeFilter GROUP BY time($__interval), \"service\" fill(none)"
+        }
+      ]
+    },
+    {
+      "id": 8,
+      "type": "bargauge",
+      "title": "Energia do rádio · Baseline 100% × ASGARD",
+      "description": "Baseline fixo em 100% comparado à potência aplicada pelo ASGARD. A economia modelada usa a mesma calibração RU/mmWave dos comandos e não representa uma leitura de wattímetro físico.",
+      "gridPos": {
+        "h": 8,
+        "w": 24,
+        "x": 0,
+        "y": 47
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "min": 0,
+          "max": 100,
+          "color": {
+            "mode": "palette-classic"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "displayMode": "gradient",
+        "orientation": "horizontal",
         "reduceOptions": {
           "calcs": [
             "lastNotNull"
@@ -60,1219 +642,1056 @@
           "fields": "",
           "values": false
         },
-        "text": {},
-        "textMode": "auto"
+        "showUnfilled": true,
+        "text": {
+          "titleSize": 16,
+          "valueSize": 22
+        }
       },
-      "pluginVersion": "8.0.2",
       "targets": [
         {
-          "alias": "UE 1",
+          "refId": "A",
           "datasource": null,
-          "query": "SELECT \"value\" FROM \"ue_position_cell_1\" WHERE $timeFilter",
           "rawQuery": true,
-          "refId": "A"
+          "alias": "Baseline · 100%",
+          "query": "SELECT last(\"baseline_power_percent\") FROM \"greenran_energy_comparison\" WHERE time > now() - 30m"
         },
         {
-          "alias": "UE 2",
+          "refId": "B",
           "datasource": null,
-          "query": "SELECT \"value\" FROM \"ue_position_cell_2\" WHERE $timeFilter",
           "rawQuery": true,
-          "refId": "B"
+          "alias": "ASGARD · potência aplicada",
+          "query": "SELECT last(\"asgard_power_percent\") FROM \"greenran_energy_comparison\" WHERE time > now() - 30m"
         },
         {
-          "alias": "UE 3",
+          "refId": "C",
           "datasource": null,
-          "query": "SELECT \"value\" FROM \"ue_position_cell_3\" WHERE $timeFilter",
           "rawQuery": true,
-          "refId": "C"
+          "alias": "Economia modelada",
+          "query": "SELECT last(\"modeled_energy_saving_percent\") FROM \"greenran_energy_comparison\" WHERE time > now() - 30m"
         },
         {
-          "alias": "UE 4",
+          "refId": "D",
           "datasource": null,
-          "query": "SELECT \"value\" FROM \"ue_position_cell_4\" WHERE $timeFilter",
           "rawQuery": true,
-          "refId": "D"
-        },
-        {
-          "alias": "UE 5",
-          "datasource": null,
-          "query": "SELECT \"value\" FROM \"ue_position_cell_5\" WHERE $timeFilter",
-          "rawQuery": true,
-          "refId": "E"
-        },
-        {
-          "alias": "UE 6",
-          "datasource": null,
-          "query": "SELECT \"value\" FROM \"ue_position_cell_6\" WHERE $timeFilter",
-          "rawQuery": true,
-          "refId": "F"
-        },
-        {
-          "alias": "UE 7",
-          "datasource": null,
-          "query": "SELECT \"value\" FROM \"ue_position_cell_7\" WHERE $timeFilter",
-          "rawQuery": true,
-          "refId": "G"
+          "alias": "Redução de potência",
+          "query": "SELECT last(\"power_reduction_percent\") FROM \"greenran_energy_comparison\" WHERE time > now() - 30m"
         }
-      ],
-      "timeFrom": null,
-      "timeShift": null,
-      "title": "Serving Cell ID (UE)",
-      "type": "stat"
+      ]
     },
     {
-      "datasource": null,
+      "id": 9,
+      "type": "timeseries",
+      "title": "Economia energética ao longo do tempo",
+      "description": "Evolução da potência aplicada pelo ASGARD e da economia modelada em relação ao baseline fixo de 100%. A série é uma referência calibrada do simulador, não uma leitura física.",
+      "gridPos": {
+        "h": 10,
+        "w": 24,
+        "x": 0,
+        "y": 55
+      },
       "fieldConfig": {
         "defaults": {
+          "unit": "percent",
+          "min": 0,
+          "max": 100,
           "color": {
             "mode": "palette-classic"
           },
           "custom": {
-            "axisLabel": "",
-            "axisPlacement": "auto",
-            "barAlignment": 0,
             "drawStyle": "line",
-            "fillOpacity": 0,
-            "gradientMode": "none",
-            "hideFrom": {
-              "legend": false,
-              "tooltip": false,
-              "viz": false
-            },
-            "lineInterpolation": "linear",
             "lineWidth": 2,
-            "pointSize": 5,
+            "fillOpacity": 10,
+            "showPoints": "auto",
+            "spanNulls": true,
+            "axisPlacement": "auto",
             "scaleDistribution": {
               "type": "linear"
             },
-            "showPoints": "never",
-            "spanNulls": true,
-            "stacking": {
-              "group": "A",
-              "mode": "none"
-            },
             "thresholdsStyle": {
-              "mode": "off"
+              "mode": "line"
             }
           },
-          "mappings": [],
-          "max": 25,
-          "min": -25,
           "thresholds": {
             "mode": "absolute",
             "steps": [
               {
                 "color": "green",
                 "value": null
-              },
-              {
-                "color": "red",
-                "value": 80
               }
             ]
           }
         },
         "overrides": []
       },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull",
+            "min",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": null,
+          "rawQuery": true,
+          "alias": "Baseline · 100%",
+          "query": "SELECT mean(\"baseline_power_percent\") FROM \"greenran_energy_comparison\" WHERE $timeFilter GROUP BY time($__interval) fill(previous)"
+        },
+        {
+          "refId": "B",
+          "datasource": null,
+          "rawQuery": true,
+          "alias": "ASGARD · potência aplicada",
+          "query": "SELECT mean(\"asgard_power_percent\") FROM \"greenran_energy_comparison\" WHERE $timeFilter GROUP BY time($__interval) fill(previous)"
+        },
+        {
+          "refId": "C",
+          "datasource": null,
+          "rawQuery": true,
+          "alias": "Economia modelada",
+          "query": "SELECT mean(\"modeled_energy_saving_percent\") FROM \"greenran_energy_comparison\" WHERE $timeFilter GROUP BY time($__interval) fill(previous)"
+        }
+      ]
+    },
+    {
+      "id": 10,
+      "type": "timeseries",
+      "title": "Atuação do ASGARD · potência modelada",
+      "description": "Mostra cada decisão de potência do ASGARD ao longo do tempo. A linha de baseline é a referência de 100% e a área economizada é calculada pelo modelo calibrado.",
+      "gridPos": {
+        "h": 10,
+        "w": 24,
+        "x": 0,
+        "y": 65
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "watt",
+          "min": 0,
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "stepAfter",
+            "lineWidth": 3,
+            "fillOpacity": 12,
+            "showPoints": "never",
+            "spanNulls": true,
+            "axisPlacement": "auto",
+            "scaleDistribution": {
+              "type": "linear"
+            },
+            "thresholdsStyle": {
+              "mode": "line"
+            }
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull",
+            "min",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": null,
+          "rawQuery": true,
+          "alias": "Baseline · potência de referência",
+          "query": "SELECT last(\"baseline_power_w\") FROM \"greenran_energy_comparison\" WHERE $timeFilter GROUP BY time($__interval) fill(previous)"
+        },
+        {
+          "refId": "B",
+          "datasource": null,
+          "rawQuery": true,
+          "alias": "ASGARD · potência aplicada",
+          "query": "SELECT last(\"asgard_power_w\") FROM \"greenran_energy_comparison\" WHERE $timeFilter GROUP BY time($__interval) fill(previous)"
+        },
+        {
+          "refId": "C",
+          "datasource": null,
+          "rawQuery": true,
+          "alias": "Economia · watts poupados",
+          "query": "SELECT last(\"saved_power_w\") FROM \"greenran_energy_comparison\" WHERE $timeFilter GROUP BY time($__interval) fill(previous)"
+        }
+      ]
+    },
+    {
+      "id": 11,
+      "type": "timeseries",
+      "title": "Wattímetro virtual · infraestrutura total",
+      "description": "Estimativa de RU, mmWave, DU, transporte, núcleo e UEs a partir da telemetria. Os coeficientes são configuráveis e não substituem um wattímetro físico.",
+      "gridPos": {
+        "h": 10,
+        "w": 24,
+        "x": 0,
+        "y": 75
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "watt",
+          "min": 0,
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "stepAfter",
+            "lineWidth": 2,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "spanNulls": true,
+            "axisPlacement": "auto",
+            "scaleDistribution": {
+              "type": "linear"
+            },
+            "thresholdsStyle": {
+              "mode": "line"
+            }
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull",
+            "min",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": null,
+          "rawQuery": true,
+          "alias": "Total · baseline 100%",
+          "query": "SELECT last(\"virtual_baseline_power_w\") FROM \"greenran_energy_comparison\" WHERE $timeFilter GROUP BY time($__interval) fill(previous)"
+        },
+        {
+          "refId": "B",
+          "datasource": null,
+          "rawQuery": true,
+          "alias": "Total · ASGARD",
+          "query": "SELECT last(\"virtual_asgard_power_w\") FROM \"greenran_energy_comparison\" WHERE $timeFilter GROUP BY time($__interval) fill(previous)"
+        },
+        {
+          "refId": "C",
+          "datasource": null,
+          "rawQuery": true,
+          "alias": "Total · watts poupados",
+          "query": "SELECT last(\"virtual_saved_power_w\") FROM \"greenran_energy_comparison\" WHERE $timeFilter GROUP BY time($__interval) fill(previous)"
+        }
+      ]
+    },
+    {
+      "id": 12,
+      "type": "stat",
+      "title": "xApp · Slicer",
+      "description": "Atuação TA-SAM sobre a alocação RAN. Não há canal de potência direto atribuído a este xApp.",
+      "gridPos": {
+        "h": 8,
+        "w": 6,
+        "x": 0,
+        "y": 85
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "watt",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "gray",
+                "value": null
+              },
+              {
+                "color": "green",
+                "value": 1
+              }
+            ]
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Ação · potência"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "percent"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "RAN alocado"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "percent"
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "orientation": "auto",
+        "textMode": "auto",
+        "colorMode": "value",
+        "graphMode": "area",
+        "justifyMode": "auto"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": null,
+          "rawQuery": true,
+          "alias": "Economia direta",
+          "query": "SELECT last(\"direct_saving_w\") FROM \"greenran_xapp_economics\" WHERE \"xapp\" = 'slicer' AND time > now() - 30m"
+        },
+        {
+          "refId": "B",
+          "datasource": null,
+          "rawQuery": true,
+          "alias": "Ação · potência",
+          "query": "SELECT last(\"action_power_percent\") FROM \"greenran_xapp_economics\" WHERE \"xapp\" = 'slicer' AND time > now() - 30m"
+        },
+        {
+          "refId": "C",
+          "datasource": null,
+          "rawQuery": true,
+          "alias": "RAN alocado",
+          "query": "SELECT last(\"ran_allocation_percent\") FROM \"greenran_xapp_economics\" WHERE \"xapp\" = 'slicer' AND time > now() - 30m"
+        }
+      ]
+    },
+    {
+      "id": 13,
+      "type": "stat",
+      "title": "xApp · Energy Saver",
+      "description": "Economia direta atribuída ao controle de potência do rádio pelo TA-SAM.",
+      "gridPos": {
+        "h": 8,
+        "w": 6,
+        "x": 6,
+        "y": 85
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "watt",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "gray",
+                "value": null
+              },
+              {
+                "color": "green",
+                "value": 1
+              }
+            ]
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Economia %"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "percent"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Potência aplicada"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "percent"
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "orientation": "auto",
+        "textMode": "auto",
+        "colorMode": "value",
+        "graphMode": "area",
+        "justifyMode": "auto"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": null,
+          "rawQuery": true,
+          "alias": "Economia direta",
+          "query": "SELECT last(\"direct_saving_w\") FROM \"greenran_xapp_economics\" WHERE \"xapp\" = 'energy_saver' AND time > now() - 30m"
+        },
+        {
+          "refId": "B",
+          "datasource": null,
+          "rawQuery": true,
+          "alias": "Economia %",
+          "query": "SELECT last(\"direct_saving_percent\") FROM \"greenran_xapp_economics\" WHERE \"xapp\" = 'energy_saver' AND time > now() - 30m"
+        },
+        {
+          "refId": "C",
+          "datasource": null,
+          "rawQuery": true,
+          "alias": "Potência aplicada",
+          "query": "SELECT last(\"action_power_percent\") FROM \"greenran_xapp_economics\" WHERE \"xapp\" = 'energy_saver' AND time > now() - 30m"
+        }
+      ]
+    },
+    {
+      "id": 14,
+      "type": "stat",
+      "title": "xApp · Vehicle Control",
+      "description": "Atuação TA-SAM sobre recursos AI e proteção veicular. A economia direta de watts não é medida por este xApp.",
+      "gridPos": {
+        "h": 8,
+        "w": 6,
+        "x": 12,
+        "y": 85
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "watt",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "gray",
+                "value": null
+              },
+              {
+                "color": "green",
+                "value": 1
+              }
+            ]
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "AI alocado"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "percent"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Guard SLA"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "none"
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "orientation": "auto",
+        "textMode": "auto",
+        "colorMode": "value",
+        "graphMode": "area",
+        "justifyMode": "auto"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": null,
+          "rawQuery": true,
+          "alias": "Economia direta",
+          "query": "SELECT last(\"direct_saving_w\") FROM \"greenran_xapp_economics\" WHERE \"xapp\" = 'vehicle_control' AND time > now() - 30m"
+        },
+        {
+          "refId": "B",
+          "datasource": null,
+          "rawQuery": true,
+          "alias": "AI alocado",
+          "query": "SELECT last(\"ai_allocation_percent\") FROM \"greenran_xapp_economics\" WHERE \"xapp\" = 'vehicle_control' AND time > now() - 30m"
+        },
+        {
+          "refId": "C",
+          "datasource": null,
+          "rawQuery": true,
+          "alias": "Guard SLA",
+          "query": "SELECT last(\"sla_guard_active\") FROM \"greenran_xapp_economics\" WHERE \"xapp\" = 'vehicle_control' AND time > now() - 30m"
+        }
+      ]
+    },
+    {
+      "id": 15,
+      "type": "stat",
+      "title": "xApp · TA-SAM Actuator",
+      "description": "Decisão selecionada, potência comandada e confiança do TA-SAM. O watt direto permanece no Energy Saver.",
+      "gridPos": {
+        "h": 8,
+        "w": 6,
+        "x": 18,
+        "y": 85
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "watt",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "gray",
+                "value": null
+              },
+              {
+                "color": "green",
+                "value": 1
+              }
+            ]
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Potência comandada"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "percent"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Confiança"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "percent"
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "orientation": "auto",
+        "textMode": "auto",
+        "colorMode": "value",
+        "graphMode": "area",
+        "justifyMode": "auto"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": null,
+          "rawQuery": true,
+          "alias": "Economia direta",
+          "query": "SELECT last(\"direct_saving_w\") FROM \"greenran_xapp_economics\" WHERE \"xapp\" = 'tasam_actuator' AND time > now() - 30m"
+        },
+        {
+          "refId": "B",
+          "datasource": null,
+          "rawQuery": true,
+          "alias": "Potência comandada",
+          "query": "SELECT last(\"action_power_percent\") FROM \"greenran_xapp_economics\" WHERE \"xapp\" = 'tasam_actuator' AND time > now() - 30m"
+        },
+        {
+          "refId": "C",
+          "datasource": null,
+          "rawQuery": true,
+          "alias": "Confiança",
+          "query": "SELECT last(\"confidence_percent\") FROM \"greenran_xapp_economics\" WHERE \"xapp\" = 'tasam_actuator' AND time > now() - 30m"
+        }
+      ]
+    },
+    {
+      "id": 16,
+      "type": "timeseries",
+      "title": "Atuação e economia por xApp ao longo do tempo",
+      "description": "Atuação e economia direta por xApp ao longo do tempo. As séries de economia usam watts (e só o Energy Saver possui watts atribuíveis); as séries de atuação usam percentual aplicado no eixo direito.",
+      "gridPos": {
+        "h": 10,
+        "w": 24,
+        "x": 0,
+        "y": 93
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "watt",
+          "min": 0,
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "stepAfter",
+            "lineWidth": 2,
+            "showPoints": "never",
+            "spanNulls": true,
+            "axisPlacement": "auto",
+            "scaleDistribution": {
+              "type": "linear"
+            },
+            "thresholdsStyle": {
+              "mode": "line"
+            }
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "/.*atuação %.*/"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "percent"
+              },
+              {
+                "id": "custom.axisPlacement",
+                "value": "right"
+              },
+              {
+                "id": "custom.axisLabel",
+                "value": "Atuação (%)"
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull",
+            "min",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": null,
+          "rawQuery": true,
+          "alias": "Energy Saver · economia direta",
+          "query": "SELECT last(\"direct_saving_w\") FROM \"greenran_xapp_economics\" WHERE \"xapp\" = 'energy_saver' AND $timeFilter GROUP BY time($__interval) fill(previous)"
+        },
+        {
+          "refId": "B",
+          "datasource": null,
+          "rawQuery": true,
+          "alias": "Slicer · economia direta",
+          "query": "SELECT last(\"direct_saving_w\") FROM \"greenran_xapp_economics\" WHERE \"xapp\" = 'slicer' AND $timeFilter GROUP BY time($__interval) fill(previous)"
+        },
+        {
+          "refId": "C",
+          "datasource": null,
+          "rawQuery": true,
+          "alias": "Vehicle Control · economia direta",
+          "query": "SELECT last(\"direct_saving_w\") FROM \"greenran_xapp_economics\" WHERE \"xapp\" = 'vehicle_control' AND $timeFilter GROUP BY time($__interval) fill(previous)"
+        },
+        {
+          "refId": "D",
+          "datasource": null,
+          "rawQuery": true,
+          "alias": "TA-SAM Actuator · economia direta",
+          "query": "SELECT last(\"direct_saving_w\") FROM \"greenran_xapp_economics\" WHERE \"xapp\" = 'tasam_actuator' AND $timeFilter GROUP BY time($__interval) fill(previous)"
+        },
+        {
+          "refId": "E",
+          "datasource": null,
+          "rawQuery": true,
+          "alias": "Slicer · atuação %",
+          "query": "SELECT last(\"action_power_percent\") FROM \"greenran_xapp_economics\" WHERE \"xapp\" = 'slicer' AND $timeFilter GROUP BY time($__interval) fill(previous)"
+        },
+        {
+          "refId": "F",
+          "datasource": null,
+          "rawQuery": true,
+          "alias": "Energy Saver · atuação %",
+          "query": "SELECT last(\"action_power_percent\") FROM \"greenran_xapp_economics\" WHERE \"xapp\" = 'energy_saver' AND $timeFilter GROUP BY time($__interval) fill(previous)"
+        },
+        {
+          "refId": "G",
+          "datasource": null,
+          "rawQuery": true,
+          "alias": "Vehicle Control · atuação %",
+          "query": "SELECT last(\"action_power_percent\") FROM \"greenran_xapp_economics\" WHERE \"xapp\" = 'vehicle_control' AND $timeFilter GROUP BY time($__interval) fill(previous)"
+        },
+        {
+          "refId": "H",
+          "datasource": null,
+          "rawQuery": true,
+          "alias": "TA-SAM Actuator · atuação %",
+          "query": "SELECT last(\"action_power_percent\") FROM \"greenran_xapp_economics\" WHERE \"xapp\" = 'tasam_actuator' AND $timeFilter GROUP BY time($__interval) fill(previous)"
+        }
+      ]
+    },
+    {
+      "id": 17,
+      "type": "timeseries",
+      "title": "Slicer · baseline x TA-SAM",
+      "description": "Comparação temporal: baseline fixo em 100% contra a potência aplicada pelo TA-SAM.",
       "gridPos": {
         "h": 9,
         "w": 12,
-        "x": 11,
-        "y": 0
-      },
-      "id": 11,
-      "options": {
-        "legend": {
-          "calcs": [],
-          "displayMode": "list",
-          "placement": "bottom"
-        },
-        "tooltip": {
-          "mode": "single"
-        }
-      },
-      "targets": [
-        {
-          "alias": "UE 1",
-          "datasource": null,
-          "query": "SELECT \"value\" FROM \"ue_1_l3 serving sinr\" WHERE $timeFilter",
-          "rawQuery": true,
-          "refId": "A"
-        },
-        {
-          "alias": "UE 2",
-          "datasource": null,
-          "query": "SELECT \"value\" FROM \"ue_2_l3 serving sinr\" WHERE $timeFilter",
-          "rawQuery": true,
-          "refId": "B"
-        },
-        {
-          "alias": "UE 3",
-          "datasource": null,
-          "query": "SELECT \"value\" FROM \"ue_3_l3 serving sinr\" WHERE $timeFilter",
-          "rawQuery": true,
-          "refId": "C"
-        },
-        {
-          "alias": "UE 4",
-          "datasource": null,
-          "query": "SELECT \"value\" FROM \"ue_4_l3 serving sinr\" WHERE $timeFilter",
-          "rawQuery": true,
-          "refId": "D"
-        },
-        {
-          "alias": "UE 5",
-          "datasource": null,
-          "query": "SELECT \"value\" FROM \"ue_5_l3 serving sinr\" WHERE $timeFilter",
-          "rawQuery": true,
-          "refId": "E"
-        },
-        {
-          "alias": "UE 6",
-          "datasource": null,
-          "query": "SELECT \"value\" FROM \"ue_6_l3 serving sinr\" WHERE $timeFilter",
-          "rawQuery": true,
-          "refId": "F"
-        },
-        {
-          "alias": "UE 7",
-          "datasource": null,
-          "query": "SELECT \"value\" FROM \"ue_7_l3 serving sinr\" WHERE $timeFilter",
-          "rawQuery": true,
-          "refId": "G"
-        }
-      ],
-      "title": "Serving SINR",
-      "type": "timeseries"
-    },
-    {
-      "datasource": null,
-      "fieldConfig": {
-        "defaults": {
-          "color": {
-            "mode": "palette-classic"
-          },
-          "custom": {
-            "axisLabel": "",
-            "axisPlacement": "auto",
-            "barAlignment": 0,
-            "drawStyle": "line",
-            "fillOpacity": 0,
-            "gradientMode": "none",
-            "hideFrom": {
-              "legend": false,
-              "tooltip": false,
-              "viz": false
-            },
-            "lineInterpolation": "smooth",
-            "lineWidth": 2,
-            "pointSize": 5,
-            "scaleDistribution": {
-              "type": "linear"
-            },
-            "showPoints": "never",
-            "spanNulls": true,
-            "stacking": {
-              "group": "A",
-              "mode": "none"
-            },
-            "thresholdsStyle": {
-              "mode": "off"
-            }
-          },
-          "mappings": [],
-          "min": 0,
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "green",
-                "value": null
-              },
-              {
-                "color": "red",
-                "value": 80
-              }
-            ]
-          }
-        },
-        "overrides": []
-      },
-      "gridPos": {
-        "h": 8,
-        "w": 11,
         "x": 0,
-        "y": 9
+        "y": 103
       },
-      "id": 12,
-      "options": {
-        "legend": {
-          "calcs": [],
-          "displayMode": "list",
-          "placement": "bottom"
-        },
-        "tooltip": {
-          "mode": "single"
-        }
-      },
-      "targets": [
-        {
-          "alias": "UE 1",
-          "datasource": null,
-          "query": "SELECT \"value\" FROM \"ue_1_qosflow.pdcppduvolumedl_filter\" WHERE $timeFilter",
-          "rawQuery": true,
-          "refId": "A"
-        },
-        {
-          "alias": "UE 2",
-          "datasource": null,
-          "query": "SELECT \"value\" FROM \"ue_2_qosflow.pdcppduvolumedl_filter\" WHERE $timeFilter",
-          "rawQuery": true,
-          "refId": "B"
-        },
-        {
-          "alias": "UE 3",
-          "datasource": null,
-          "query": "SELECT \"value\" FROM \"ue_3_qosflow.pdcppduvolumedl_filter\" WHERE $timeFilter",
-          "rawQuery": true,
-          "refId": "C"
-        },
-        {
-          "alias": "UE 4",
-          "datasource": null,
-          "query": "SELECT \"value\" FROM \"ue_4_qosflow.pdcppduvolumedl_filter\" WHERE $timeFilter",
-          "rawQuery": true,
-          "refId": "D"
-        },
-        {
-          "alias": "UE 5",
-          "datasource": null,
-          "query": "SELECT \"value\" FROM \"ue_5_qosflow.pdcppduvolumedl_filter\" WHERE $timeFilter",
-          "rawQuery": true,
-          "refId": "E"
-        },
-        {
-          "alias": "UE 6",
-          "datasource": null,
-          "query": "SELECT \"value\" FROM \"ue_6_qosflow.pdcppduvolumedl_filter\" WHERE $timeFilter",
-          "rawQuery": true,
-          "refId": "F"
-        },
-        {
-          "alias": "UE 7",
-          "datasource": null,
-          "query": "SELECT \"value\" FROM \"ue_7_qosflow.pdcppduvolumedl_filter\" WHERE $timeFilter",
-          "rawQuery": true,
-          "refId": "G"
-        }
-      ],
-      "title": "QoS Flow (PDCP PDU Volume DL)",
-      "type": "timeseries"
-    },
-    {
-      "datasource": null,
       "fieldConfig": {
         "defaults": {
-          "color": {
-            "mode": "palette-classic"
-          },
-          "custom": {
-            "axisLabel": "",
-            "axisPlacement": "auto",
-            "barAlignment": 0,
-            "drawStyle": "line",
-            "fillOpacity": 0,
-            "gradientMode": "none",
-            "hideFrom": {
-              "legend": false,
-              "tooltip": false,
-              "viz": false
-            },
-            "lineInterpolation": "smooth",
-            "lineWidth": 2,
-            "pointSize": 5,
-            "scaleDistribution": {
-              "type": "linear"
-            },
-            "showPoints": "never",
-            "spanNulls": true,
-            "stacking": {
-              "group": "A",
-              "mode": "none"
-            },
-            "thresholdsStyle": {
-              "mode": "off"
-            }
-          },
-          "mappings": [],
+          "unit": "percent",
           "min": 0,
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "green",
-                "value": null
-              },
-              {
-                "color": "red",
-                "value": 80
-              }
-            ]
+          "max": 100,
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "stepAfter",
+            "lineWidth": 2,
+            "showPoints": "never",
+            "spanNulls": true
           }
         },
         "overrides": []
       },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull",
+            "min",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": null,
+          "rawQuery": true,
+          "alias": "Baseline · 100%",
+          "query": "SELECT last(\"baseline_power_percent\") FROM \"greenran_xapp_economics\" WHERE \"xapp\" = 'slicer' AND $timeFilter GROUP BY time($__interval) fill(previous)"
+        },
+        {
+          "refId": "B",
+          "datasource": null,
+          "rawQuery": true,
+          "alias": "TA-SAM · aplicado",
+          "query": "SELECT last(\"action_power_percent\") FROM \"greenran_xapp_economics\" WHERE \"xapp\" = 'slicer' AND $timeFilter GROUP BY time($__interval) fill(previous)"
+        }
+      ]
+    },
+    {
+      "id": 18,
+      "type": "timeseries",
+      "title": "Energy Saver · baseline x TA-SAM",
+      "description": "Comparação temporal do baseline de 100% contra o percentual de potência aplicado pelo Energy Saver.",
       "gridPos": {
-        "h": 8,
+        "h": 9,
         "w": 12,
-        "x": 11,
-        "y": 9
+        "x": 12,
+        "y": 103
       },
-      "id": 13,
-      "options": {
-        "legend": {
-          "calcs": [],
-          "displayMode": "list",
-          "placement": "bottom"
-        },
-        "tooltip": {
-          "mode": "single"
-        }
-      },
-      "targets": [
-        {
-          "alias": "UE 1",
-          "datasource": null,
-          "query": "SELECT \"value\" FROM \"ue_1_rru.prbuseddl\" WHERE $timeFilter",
-          "rawQuery": true,
-          "refId": "A"
-        },
-        {
-          "alias": "UE 2",
-          "datasource": null,
-          "query": "SELECT \"value\" FROM \"ue_2_rru.prbuseddl\" WHERE $timeFilter",
-          "rawQuery": true,
-          "refId": "B"
-        },
-        {
-          "alias": "UE 3",
-          "datasource": null,
-          "query": "SELECT \"value\" FROM \"ue_3_rru.prbuseddl\" WHERE $timeFilter",
-          "rawQuery": true,
-          "refId": "C"
-        },
-        {
-          "alias": "UE 4",
-          "datasource": null,
-          "query": "SELECT \"value\" FROM \"ue_4_rru.prbuseddl\" WHERE $timeFilter",
-          "rawQuery": true,
-          "refId": "D"
-        },
-        {
-          "alias": "UE 5",
-          "datasource": null,
-          "query": "SELECT \"value\" FROM \"ue_5_rru.prbuseddl\" WHERE $timeFilter",
-          "rawQuery": true,
-          "refId": "E"
-        },
-        {
-          "alias": "UE 6",
-          "datasource": null,
-          "query": "SELECT \"value\" FROM \"ue_6_rru.prbuseddl\" WHERE $timeFilter",
-          "rawQuery": true,
-          "refId": "F"
-        },
-        {
-          "alias": "UE 7",
-          "datasource": null,
-          "query": "SELECT \"value\" FROM \"ue_7_rru.prbuseddl\" WHERE $timeFilter",
-          "rawQuery": true,
-          "refId": "G"
-        }
-      ],
-      "title": "PRB Used DL",
-      "type": "timeseries"
-    },
-    {
-      "datasource": null,
       "fieldConfig": {
         "defaults": {
-          "color": {
-            "mode": "palette-classic"
-          },
-          "custom": {
-            "axisLabel": "",
-            "axisPlacement": "auto",
-            "barAlignment": 0,
-            "drawStyle": "line",
-            "fillOpacity": 0,
-            "gradientMode": "none",
-            "hideFrom": {
-              "legend": false,
-              "tooltip": false,
-              "viz": false
-            },
-            "lineInterpolation": "smooth",
-            "lineWidth": 2,
-            "pointSize": 5,
-            "scaleDistribution": {
-              "type": "linear"
-            },
-            "showPoints": "never",
-            "spanNulls": true,
-            "stacking": {
-              "group": "A",
-              "mode": "none"
-            },
-            "thresholdsStyle": {
-              "mode": "off"
-            }
-          },
-          "mappings": [],
+          "unit": "percent",
           "min": 0,
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "green",
-                "value": null
-              },
-              {
-                "color": "red",
-                "value": 80
-              }
-            ]
+          "max": 100,
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "stepAfter",
+            "lineWidth": 2,
+            "showPoints": "never",
+            "spanNulls": true
           }
         },
         "overrides": []
       },
-      "gridPos": {
-        "h": 8,
-        "w": 11,
-        "x": 0,
-        "y": 17
-      },
-      "id": 14,
       "options": {
         "legend": {
-          "calcs": [],
-          "displayMode": "list",
-          "placement": "bottom"
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull",
+            "min",
+            "max"
+          ]
         },
         "tooltip": {
-          "mode": "single"
+          "mode": "multi"
         }
       },
       "targets": [
         {
-          "alias": "UE 1",
+          "refId": "A",
           "datasource": null,
-          "query": "SELECT \"value\" FROM \"ue_1_tb.errtotalnbrdl.1.ueid\" WHERE $timeFilter",
           "rawQuery": true,
-          "refId": "A"
+          "alias": "Baseline · 100%",
+          "query": "SELECT last(\"baseline_power_percent\") FROM \"greenran_xapp_economics\" WHERE \"xapp\" = 'energy_saver' AND $timeFilter GROUP BY time($__interval) fill(previous)"
         },
         {
-          "alias": "UE 2",
+          "refId": "B",
           "datasource": null,
-          "query": "SELECT \"value\" FROM \"ue_2_tb.errtotalnbrdl.1.ueid\" WHERE $timeFilter",
           "rawQuery": true,
-          "refId": "B"
-        },
-        {
-          "alias": "UE 3",
-          "datasource": null,
-          "query": "SELECT \"value\" FROM \"ue_3_tb.errtotalnbrdl.1.ueid\" WHERE $timeFilter",
-          "rawQuery": true,
-          "refId": "C"
-        },
-        {
-          "alias": "UE 4",
-          "datasource": null,
-          "query": "SELECT \"value\" FROM \"ue_4_tb.errtotalnbrdl.1.ueid\" WHERE $timeFilter",
-          "rawQuery": true,
-          "refId": "D"
-        },
-        {
-          "alias": "UE 5",
-          "datasource": null,
-          "query": "SELECT \"value\" FROM \"ue_5_tb.errtotalnbrdl.1.ueid\" WHERE $timeFilter",
-          "rawQuery": true,
-          "refId": "E"
-        },
-        {
-          "alias": "UE 6",
-          "datasource": null,
-          "query": "SELECT \"value\" FROM \"ue_6_tb.errtotalnbrdl.1.ueid\" WHERE $timeFilter",
-          "rawQuery": true,
-          "refId": "F"
-        },
-        {
-          "alias": "UE 7",
-          "datasource": null,
-          "query": "SELECT \"value\" FROM \"ue_7_tb.errtotalnbrdl.1.ueid\" WHERE $timeFilter",
-          "rawQuery": true,
-          "refId": "G"
+          "alias": "TA-SAM · aplicado",
+          "query": "SELECT last(\"action_power_percent\") FROM \"greenran_xapp_economics\" WHERE \"xapp\" = 'energy_saver' AND $timeFilter GROUP BY time($__interval) fill(previous)"
         }
-      ],
-      "title": "Total Number of DL Errors",
-      "type": "timeseries"
+      ]
     },
     {
-      "datasource": null,
-      "fieldConfig": {
-        "defaults": {
-          "color": {
-            "mode": "palette-classic"
-          },
-          "custom": {
-            "axisLabel": "",
-            "axisPlacement": "auto",
-            "barAlignment": 0,
-            "drawStyle": "line",
-            "fillOpacity": 0,
-            "gradientMode": "none",
-            "hideFrom": {
-              "legend": false,
-              "tooltip": false,
-              "viz": false
-            },
-            "lineInterpolation": "smooth",
-            "lineWidth": 2,
-            "pointSize": 5,
-            "scaleDistribution": {
-              "type": "linear"
-            },
-            "showPoints": "never",
-            "spanNulls": true,
-            "stacking": {
-              "group": "A",
-              "mode": "none"
-            },
-            "thresholdsStyle": {
-              "mode": "off"
-            }
-          },
-          "mappings": [],
-          "min": 0,
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "green",
-                "value": null
-              },
-              {
-                "color": "red",
-                "value": 80
-              }
-            ]
-          }
-        },
-        "overrides": []
-      },
+      "id": 19,
+      "type": "timeseries",
+      "title": "Vehicle Control · baseline x TA-SAM",
+      "description": "Comparação temporal: baseline fixo em 100% contra a atuação aplicada pelo TA-SAM.",
       "gridPos": {
-        "h": 8,
+        "h": 9,
         "w": 12,
-        "x": 11,
-        "y": 17
-      },
-      "id": 15,
-      "options": {
-        "legend": {
-          "calcs": [],
-          "displayMode": "list",
-          "placement": "bottom"
-        },
-        "tooltip": {
-          "mode": "single"
-        }
-      },
-      "targets": [
-        {
-          "alias": "UE 1",
-          "datasource": null,
-          "query": "SELECT \"value\" FROM \"ue_1_tb.totnbrdl.1.ueid\" WHERE $timeFilter",
-          "rawQuery": true,
-          "refId": "A"
-        },
-        {
-          "alias": "UE 2",
-          "datasource": null,
-          "query": "SELECT \"value\" FROM \"ue_2_tb.totnbrdl.1.ueid\" WHERE $timeFilter",
-          "rawQuery": true,
-          "refId": "B"
-        },
-        {
-          "alias": "UE 3",
-          "datasource": null,
-          "query": "SELECT \"value\" FROM \"ue_3_tb.totnbrdl.1.ueid\" WHERE $timeFilter",
-          "rawQuery": true,
-          "refId": "C"
-        },
-        {
-          "alias": "UE 4",
-          "datasource": null,
-          "query": "SELECT \"value\" FROM \"ue_4_tb.totnbrdl.1.ueid\" WHERE $timeFilter",
-          "rawQuery": true,
-          "refId": "D"
-        },
-        {
-          "alias": "UE 5",
-          "datasource": null,
-          "query": "SELECT \"value\" FROM \"ue_5_tb.totnbrdl.1.ueid\" WHERE $timeFilter",
-          "rawQuery": true,
-          "refId": "E"
-        },
-        {
-          "alias": "UE 6",
-          "datasource": null,
-          "query": "SELECT \"value\" FROM \"ue_6_tb.totnbrdl.1.ueid\" WHERE $timeFilter",
-          "rawQuery": true,
-          "refId": "F"
-        },
-        {
-          "alias": "UE 7",
-          "datasource": null,
-          "query": "SELECT \"value\" FROM \"ue_7_tb.totnbrdl.1.ueid\" WHERE $timeFilter",
-          "rawQuery": true,
-          "refId": "G"
-        }
-      ],
-      "title": "Total Number of DL TB",
-      "type": "timeseries"
-    },
-    {
-      "datasource": null,
-      "fieldConfig": {
-        "defaults": {
-          "color": {
-            "mode": "palette-classic"
-          },
-          "custom": {
-            "axisLabel": "",
-            "axisPlacement": "auto",
-            "barAlignment": 0,
-            "drawStyle": "line",
-            "fillOpacity": 0,
-            "gradientMode": "none",
-            "hideFrom": {
-              "legend": false,
-              "tooltip": false,
-              "viz": false
-            },
-            "lineInterpolation": "smooth",
-            "lineWidth": 2,
-            "pointSize": 5,
-            "scaleDistribution": {
-              "type": "linear"
-            },
-            "showPoints": "never",
-            "spanNulls": true,
-            "stacking": {
-              "group": "A",
-              "mode": "none"
-            },
-            "thresholdsStyle": {
-              "mode": "off"
-            }
-          },
-          "mappings": [],
-          "min": 0,
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "green",
-                "value": null
-              },
-              {
-                "color": "red",
-                "value": 80
-              }
-            ]
-          }
-        },
-        "overrides": []
-      },
-      "gridPos": {
-        "h": 7,
-        "w": 11,
         "x": 0,
-        "y": 25
+        "y": 112
       },
-      "id": 16,
-      "options": {
-        "legend": {
-          "calcs": [],
-          "displayMode": "list",
-          "placement": "bottom"
-        },
-        "tooltip": {
-          "mode": "single"
-        }
-      },
-      "targets": [
-        {
-          "alias": "UE 1",
-          "datasource": null,
-          "query": "SELECT \"value\" FROM \"ue_1_tb.totnbrdlinitial\" WHERE $timeFilter",
-          "rawQuery": true,
-          "refId": "A"
-        },
-        {
-          "alias": "UE 2",
-          "datasource": null,
-          "query": "SELECT \"value\" FROM \"ue_2_tb.totnbrdlinitial\" WHERE $timeFilter",
-          "rawQuery": true,
-          "refId": "B"
-        },
-        {
-          "alias": "UE 3",
-          "datasource": null,
-          "query": "SELECT \"value\" FROM \"ue_3_tb.totnbrdlinitial\" WHERE $timeFilter",
-          "rawQuery": true,
-          "refId": "C"
-        },
-        {
-          "alias": "UE 4",
-          "datasource": null,
-          "query": "SELECT \"value\" FROM \"ue_4_tb.totnbrdlinitial\" WHERE $timeFilter",
-          "rawQuery": true,
-          "refId": "D"
-        },
-        {
-          "alias": "UE 5",
-          "datasource": null,
-          "query": "SELECT \"value\" FROM \"ue_5_tb.totnbrdlinitial\" WHERE $timeFilter",
-          "rawQuery": true,
-          "refId": "E"
-        },
-        {
-          "alias": "UE 6",
-          "datasource": null,
-          "query": "SELECT \"value\" FROM \"ue_6_tb.totnbrdlinitial\" WHERE $timeFilter",
-          "rawQuery": true,
-          "refId": "F"
-        },
-        {
-          "alias": "UE 7",
-          "datasource": null,
-          "query": "SELECT \"value\" FROM \"ue_7_tb.totnbrdlinitial\" WHERE $timeFilter",
-          "rawQuery": true,
-          "refId": "G"
-        }
-      ],
-      "title": "Total Number of DL Initial TB",
-      "type": "timeseries"
-    },
-    {
-      "datasource": null,
       "fieldConfig": {
         "defaults": {
-          "color": {
-            "mode": "palette-classic"
-          },
-          "custom": {
-            "axisLabel": "",
-            "axisPlacement": "auto",
-            "barAlignment": 0,
-            "drawStyle": "line",
-            "fillOpacity": 0,
-            "gradientMode": "none",
-            "hideFrom": {
-              "legend": false,
-              "tooltip": false,
-              "viz": false
-            },
-            "lineInterpolation": "smooth",
-            "lineWidth": 2,
-            "pointSize": 5,
-            "scaleDistribution": {
-              "type": "linear"
-            },
-            "showPoints": "never",
-            "spanNulls": true,
-            "stacking": {
-              "group": "A",
-              "mode": "none"
-            },
-            "thresholdsStyle": {
-              "mode": "off"
-            }
-          },
-          "mappings": [],
+          "unit": "percent",
           "min": 0,
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "green",
-                "value": null
-              },
-              {
-                "color": "red",
-                "value": 80
-              }
-            ]
+          "max": 100,
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "stepAfter",
+            "lineWidth": 2,
+            "showPoints": "never",
+            "spanNulls": true
           }
         },
         "overrides": []
       },
-      "gridPos": {
-        "h": 7,
-        "w": 12,
-        "x": 11,
-        "y": 25
-      },
-      "id": 17,
       "options": {
         "legend": {
-          "calcs": [],
-          "displayMode": "list",
-          "placement": "bottom"
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull",
+            "min",
+            "max"
+          ]
         },
         "tooltip": {
-          "mode": "single"
+          "mode": "multi"
         }
       },
       "targets": [
         {
-          "alias": "UE 1",
+          "refId": "A",
           "datasource": null,
-          "query": "SELECT \"value\" FROM \"ue_1_dlprbusage\" WHERE $timeFilter",
           "rawQuery": true,
-          "refId": "A"
+          "alias": "Baseline · 100%",
+          "query": "SELECT last(\"baseline_power_percent\") FROM \"greenran_xapp_economics\" WHERE \"xapp\" = 'vehicle_control' AND $timeFilter GROUP BY time($__interval) fill(previous)"
         },
         {
-          "alias": "UE 2",
+          "refId": "B",
           "datasource": null,
-          "query": "SELECT \"value\" FROM \"ue_2_dlprbusage\" WHERE $timeFilter",
           "rawQuery": true,
-          "refId": "B"
-        },
-        {
-          "alias": "UE 3",
-          "datasource": null,
-          "query": "SELECT \"value\" FROM \"ue_3_dlprbusage\" WHERE $timeFilter",
-          "rawQuery": true,
-          "refId": "C"
-        },
-        {
-          "alias": "UE 4",
-          "datasource": null,
-          "query": "SELECT \"value\" FROM \"ue_4_dlprbusage\" WHERE $timeFilter",
-          "rawQuery": true,
-          "refId": "D"
-        },
-        {
-          "alias": "UE 5",
-          "datasource": null,
-          "query": "SELECT \"value\" FROM \"ue_5_dlprbusage\" WHERE $timeFilter",
-          "rawQuery": true,
-          "refId": "E"
-        },
-        {
-          "alias": "UE 6",
-          "datasource": null,
-          "query": "SELECT \"value\" FROM \"ue_6_dlprbusage\" WHERE $timeFilter",
-          "rawQuery": true,
-          "refId": "F"
-        },
-        {
-          "alias": "UE 7",
-          "datasource": null,
-          "query": "SELECT \"value\" FROM \"ue_7_dlprbusage\" WHERE $timeFilter",
-          "rawQuery": true,
-          "refId": "G"
+          "alias": "TA-SAM · aplicado",
+          "query": "SELECT last(\"action_power_percent\") FROM \"greenran_xapp_economics\" WHERE \"xapp\" = 'vehicle_control' AND $timeFilter GROUP BY time($__interval) fill(previous)"
         }
-      ],
-      "title": "DL PRB Usage",
-      "type": "timeseries"
+      ]
     },
     {
-      "datasource": null,
-      "fieldConfig": {
-        "defaults": {
-          "color": {
-            "mode": "palette-classic"
-          },
-          "custom": {
-            "axisLabel": "",
-            "axisPlacement": "auto",
-            "barAlignment": 0,
-            "drawStyle": "line",
-            "fillOpacity": 0,
-            "gradientMode": "none",
-            "hideFrom": {
-              "legend": false,
-              "tooltip": false,
-              "viz": false
-            },
-            "lineInterpolation": "smooth",
-            "lineWidth": 2,
-            "pointSize": 5,
-            "scaleDistribution": {
-              "type": "linear"
-            },
-            "showPoints": "never",
-            "spanNulls": true,
-            "stacking": {
-              "group": "A",
-              "mode": "none"
-            },
-            "thresholdsStyle": {
-              "mode": "off"
-            }
-          },
-          "mappings": [],
-          "min": 0,
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "green",
-                "value": null
-              },
-              {
-                "color": "red",
-                "value": 80
-              }
-            ]
-          }
-        },
-        "overrides": []
-      },
-      "gridPos": {
-        "h": 7,
-        "w": 11,
-        "x": 0,
-        "y": 32
-      },
       "id": 20,
-      "options": {
-        "legend": {
-          "calcs": [],
-          "displayMode": "list",
-          "placement": "bottom"
-        },
-        "tooltip": {
-          "mode": "single"
-        }
-      },
-      "targets": [
-        {
-          "alias": "UE 1",
-          "datasource": null,
-          "query": "SELECT \"value\" FROM \"ue_1_drb.buffersize.qos.ueid\" WHERE $timeFilter",
-          "rawQuery": true,
-          "refId": "A"
-        },
-        {
-          "alias": "UE 2",
-          "datasource": null,
-          "query": "SELECT \"value\" FROM \"ue_2_drb.buffersize.qos.ueid\" WHERE $timeFilter",
-          "rawQuery": true,
-          "refId": "B"
-        },
-        {
-          "alias": "UE 3",
-          "datasource": null,
-          "query": "SELECT \"value\" FROM \"ue_3_drb.buffersize.qos.ueid\" WHERE $timeFilter",
-          "rawQuery": true,
-          "refId": "C"
-        },
-        {
-          "alias": "UE 4",
-          "datasource": null,
-          "query": "SELECT \"value\" FROM \"ue_4_drb.buffersize.qos.ueid\" WHERE $timeFilter",
-          "rawQuery": true,
-          "refId": "D"
-        },
-        {
-          "alias": "UE 5",
-          "datasource": null,
-          "query": "SELECT \"value\" FROM \"ue_5_drb.buffersize.qos.ueid\" WHERE $timeFilter",
-          "rawQuery": true,
-          "refId": "E"
-        },
-        {
-          "alias": "UE 6",
-          "datasource": null,
-          "query": "SELECT \"value\" FROM \"ue_6_drb.buffersize.qos.ueid\" WHERE $timeFilter",
-          "rawQuery": true,
-          "refId": "F"
-        },
-        {
-          "alias": "UE 7",
-          "datasource": null,
-          "query": "SELECT \"value\" FROM \"ue_7_drb.buffersize.qos.ueid\" WHERE $timeFilter",
-          "rawQuery": true,
-          "refId": "G"
-        }
-      ],
-      "title": "DRB Buffer Size Qos",
-      "type": "timeseries"
-    },
-    {
-      "datasource": null,
-      "fieldConfig": {
-        "defaults": {
-          "color": {
-            "mode": "palette-classic"
-          },
-          "custom": {
-            "axisLabel": "",
-            "axisPlacement": "auto",
-            "barAlignment": 0,
-            "drawStyle": "line",
-            "fillOpacity": 0,
-            "gradientMode": "none",
-            "hideFrom": {
-              "legend": false,
-              "tooltip": false,
-              "viz": false
-            },
-            "lineInterpolation": "smooth",
-            "lineWidth": 2,
-            "pointSize": 5,
-            "scaleDistribution": {
-              "type": "linear"
-            },
-            "showPoints": "never",
-            "spanNulls": true,
-            "stacking": {
-              "group": "A",
-              "mode": "none"
-            },
-            "thresholdsStyle": {
-              "mode": "off"
-            }
-          },
-          "mappings": [],
-          "min": 0,
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "green",
-                "value": null
-              },
-              {
-                "color": "red",
-                "value": 80
-              }
-            ]
-          }
-        },
-        "overrides": []
-      },
+      "type": "timeseries",
+      "title": "TA-SAM Actuator · baseline x TA-SAM",
+      "description": "Comparação temporal: baseline fixo em 100% contra a potência comandada pelo atuador.",
       "gridPos": {
-        "h": 7,
+        "h": 9,
         "w": 12,
-        "x": 11,
-        "y": 32
+        "x": 12,
+        "y": 112
       },
-      "id": 24,
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "min": 0,
+          "max": 100,
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "stepAfter",
+            "lineWidth": 2,
+            "showPoints": "never",
+            "spanNulls": true
+          }
+        },
+        "overrides": []
+      },
       "options": {
         "legend": {
-          "calcs": [],
-          "displayMode": "list",
-          "placement": "bottom"
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull",
+            "min",
+            "max"
+          ]
         },
         "tooltip": {
-          "mode": "single"
+          "mode": "multi"
         }
       },
       "targets": [
         {
-          "alias": "UE 1",
+          "refId": "A",
           "datasource": null,
-          "query": "SELECT \"value\" FROM \"ue_1_drb.uethpdlpdcpbased.ueid\" WHERE $timeFilter",
           "rawQuery": true,
-          "refId": "A"
+          "alias": "Baseline · 100%",
+          "query": "SELECT last(\"baseline_power_percent\") FROM \"greenran_xapp_economics\" WHERE \"xapp\" = 'tasam_actuator' AND $timeFilter GROUP BY time($__interval) fill(previous)"
         },
         {
-          "alias": "UE 2",
+          "refId": "B",
           "datasource": null,
-          "query": "SELECT \"value\" FROM \"ue_2_drb.uethpdlpdcpbased.ueid\" WHERE $timeFilter",
           "rawQuery": true,
-          "refId": "B"
-        },
-        {
-          "alias": "UE 3",
-          "datasource": null,
-          "query": "SELECT \"value\" FROM \"ue_3_drb.uethpdlpdcpbased.ueid\" WHERE $timeFilter",
-          "rawQuery": true,
-          "refId": "C"
-        },
-        {
-          "alias": "UE 4",
-          "datasource": null,
-          "query": "SELECT \"value\" FROM \"ue_4_drb.uethpdlpdcpbased.ueid\" WHERE $timeFilter",
-          "rawQuery": true,
-          "refId": "D"
-        },
-        {
-          "alias": "UE 5",
-          "datasource": null,
-          "query": "SELECT \"value\" FROM \"ue_5_drb.uethpdlpdcpbased.ueid\" WHERE $timeFilter",
-          "rawQuery": true,
-          "refId": "E"
-        },
-        {
-          "alias": "UE 6",
-          "datasource": null,
-          "query": "SELECT \"value\" FROM \"ue_6_drb.uethpdlpdcpbased.ueid\" WHERE $timeFilter",
-          "rawQuery": true,
-          "refId": "F"
-        },
-        {
-          "alias": "UE 7",
-          "datasource": null,
-          "query": "SELECT \"value\" FROM \"ue_7_drb.uethpdlpdcpbased.ueid\" WHERE $timeFilter",
-          "rawQuery": true,
-          "refId": "G"
+          "alias": "TA-SAM · aplicado",
+          "query": "SELECT last(\"action_power_percent\") FROM \"greenran_xapp_economics\" WHERE \"xapp\" = 'tasam_actuator' AND $timeFilter GROUP BY time($__interval) fill(previous)"
         }
-      ],
-      "title": "DRB Throughput (PDCP Based)",
-      "type": "timeseries"
+      ]
     },
     {
-      "datasource": null,
+      "id": 25,
+      "type": "stat",
+      "title": "Telemetria · frescor da fonte oficial",
+      "description": "Idade do último timestamp do SQLite publicado pelo sincronizador. Valores acima de 60 s indicam cenário parado ou banco sem novas decisões.",
+      "gridPos": {
+        "h": 6,
+        "w": 8,
+        "x": 0,
+        "y": 121
+      },
       "fieldConfig": {
         "defaults": {
-          "color": {
-            "mode": "palette-classic"
-          },
-          "custom": {
-            "axisLabel": "",
-            "axisPlacement": "auto",
-            "barAlignment": 0,
-            "drawStyle": "line",
-            "fillOpacity": 0,
-            "gradientMode": "none",
-            "hideFrom": {
-              "legend": false,
-              "tooltip": false,
-              "viz": false
-            },
-            "lineInterpolation": "smooth",
-            "lineWidth": 2,
-            "pointSize": 5,
-            "scaleDistribution": {
-              "type": "linear"
-            },
-            "showPoints": "never",
-            "spanNulls": true,
-            "stacking": {
-              "group": "A",
-              "mode": "none"
-            },
-            "thresholdsStyle": {
-              "mode": "off"
-            }
-          },
-          "mappings": [],
+          "unit": "s",
           "min": 0,
           "thresholds": {
             "mode": "absolute",
@@ -1282,104 +1701,76 @@
                 "value": null
               },
               {
+                "color": "yellow",
+                "value": 30
+              },
+              {
                 "color": "red",
-                "value": 80
+                "value": 60
               }
             ]
+          },
+          "color": {
+            "mode": "thresholds"
           }
         },
         "overrides": []
       },
-      "gridPos": {
-        "h": 7,
-        "w": 11,
-        "x": 0,
-        "y": 39
-      },
-      "id": 23,
       "options": {
-        "legend": {
-          "calcs": [],
-          "displayMode": "list",
-          "placement": "bottom"
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
         },
-        "tooltip": {
-          "mode": "single"
-        }
+        "orientation": "auto",
+        "textMode": "value_and_name",
+        "colorMode": "background"
       },
       "targets": [
         {
-          "alias": "UE 1",
+          "refId": "A",
           "datasource": null,
-          "query": "SELECT \"value\" FROM \"ue_1_drb.uethpdl.ueid\" WHERE $timeFilter",
           "rawQuery": true,
-          "refId": "A"
-        },
-        {
-          "alias": "UE 2",
-          "datasource": null,
-          "query": "SELECT \"value\" FROM \"ue_2_drb.uethpdl.ueid\" WHERE $timeFilter",
-          "rawQuery": true,
-          "refId": "B"
-        },
-        {
-          "alias": "UE 3",
-          "datasource": null,
-          "query": "SELECT \"value\" FROM \"ue_3_drb.uethpdl.ueid\" WHERE $timeFilter",
-          "rawQuery": true,
-          "refId": "C"
-        },
-        {
-          "alias": "UE 4",
-          "datasource": null,
-          "query": "SELECT \"value\" FROM \"ue_4_drb.uethpdl.ueid\" WHERE $timeFilter",
-          "rawQuery": true,
-          "refId": "D"
-        },
-        {
-          "alias": "UE 5",
-          "datasource": null,
-          "query": "SELECT \"value\" FROM \"ue_5_drb.uethpdl.ueid\" WHERE $timeFilter",
-          "rawQuery": true,
-          "refId": "E"
-        },
-        {
-          "alias": "UE 6",
-          "datasource": null,
-          "query": "SELECT \"value\" FROM \"ue_6_drb.uethpdl.ueid\" WHERE $timeFilter",
-          "rawQuery": true,
-          "refId": "F"
-        },
-        {
-          "alias": "UE 7",
-          "datasource": null,
-          "query": "SELECT \"value\" FROM \"ue_7_drb.uethpdl.ueid\" WHERE $timeFilter",
-          "rawQuery": true,
-          "refId": "G"
+          "alias": "Idade do último dado",
+          "query": "SELECT last(\"age_seconds\") FROM \"greenran_telemetry_sync\" WHERE $timeFilter"
         }
-      ],
-      "title": "DRB Throughput (UE ID)",
-      "type": "timeseries"
+      ]
     }
   ],
-  "refresh": "5s",
+  "refresh": "10s",
   "schemaVersion": 30,
   "style": "dark",
-  "tags": [],
+  "tags": [
+    "greenran",
+    "operacional"
+  ],
   "templating": {
     "list": []
   },
   "time": {
-    "from": "now-48h",
+    "from": "now-15m",
     "to": "now"
   },
   "timepicker": {
     "refresh_intervals": [
-      "5s"
+      "10s",
+      "30s",
+      "1m",
+      "5m"
+    ],
+    "time_options": [
+      "1h",
+      "2h",
+      "6h",
+      "24h",
+      "7d",
+      "30d"
     ]
   },
-  "timezone": "",
-  "title": "per_UE_stats",
+  "timezone": "browser",
+  "title": "GreenRAN · Telemetria por serviço",
   "uid": "U6C2_IiHk",
-  "version": 1
+  "version": 21
 }

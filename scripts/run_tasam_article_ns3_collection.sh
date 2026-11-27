@@ -10,6 +10,10 @@ export GREENRAN_CLEAN_SCOPE="${GREENRAN_CLEAN_SCOPE:-instance}"
 export GREENRAN_APP1_CAMERA_SOURCE_MODE="real"
 export GREENRAN_ENABLE_CARLA_STACK="${GREENRAN_ENABLE_CARLA_STACK:-0}"
 export GREENRAN_NS3_CWD="${GREENRAN_NS3_CWD:-$GREENRAN_STATE_DIR/ns3_traces}"
+# Defaults para variaveis usadas em wait_for_tasam_actuator_ready() mesmo quando
+# o atuador nao foi iniciado (set -u).
+export GREENRAN_TASAM_CONTROL_SOCKET_PATH="${GREENRAN_TASAM_CONTROL_SOCKET_PATH:-${GREENRAN_SOCKET_DIR:-$GREENRAN_STATE_DIR/sockets}/tasam_control.sock}"
+export GREENRAN_TASAM_ACTUATOR_STATUS_PATH="${GREENRAN_TASAM_ACTUATOR_STATUS_PATH:-$GREENRAN_STATE_DIR/tasam_actuator_status.json}"
 export GREENRAN_COLLECTION_EVENT_PROFILE="${GREENRAN_COLLECTION_EVENT_PROFILE:-tasam_training_balanced_v1}"
 export GREENRAN_RAN_PRESSURE_PROFILE="${GREENRAN_RAN_PRESSURE_PROFILE:-tasam_training_balanced_v1}"
 export GREENRAN_COLLECTION_EVENT_CYCLES="${GREENRAN_COLLECTION_EVENT_CYCLES:-0}"
@@ -52,8 +56,10 @@ export GREENRAN_NS3_ENERGY_OUTPUT_DIR="${GREENRAN_NS3_ENERGY_OUTPUT_DIR:-$GREENR
 export GREENRAN_NS3_RNG_RUN="${GREENRAN_NS3_RNG_RUN:-1}"
 export GREENRAN_NS3_FIXED_POWER_PERCENT="${GREENRAN_NS3_FIXED_POWER_PERCENT:-100}"
 export GREENRAN_NS3_ACTIVE_CELLS="${GREENRAN_NS3_ACTIVE_CELLS:-$GREENRAN_NS3_MMWAVE_ENB_NODES}"
+export GREENRAN_NS3_E2LTE_ENABLED="${GREENRAN_NS3_E2LTE_ENABLED:-false}"
 export GREENRAN_NS3_E2NR_ENABLED="${GREENRAN_NS3_E2NR_ENABLED:-false}"
 export GREENRAN_NS3_USE_MC_UE_DEVICES="${GREENRAN_NS3_USE_MC_UE_DEVICES:-true}"
+export GREENRAN_NS3_E2_CONTROL_ENABLED="${GREENRAN_NS3_E2_CONTROL_ENABLED:-false}"
 export GREENRAN_NS3_E2CUUP_ENABLED="${GREENRAN_NS3_E2CUUP_ENABLED:-false}"
 export GREENRAN_NS3_ENABLE_E2_FILE_LOGGING="${GREENRAN_NS3_ENABLE_E2_FILE_LOGGING:-false}"
 export GREENRAN_NS3_BEARER_STATS_EPOCH_MS="${GREENRAN_NS3_BEARER_STATS_EPOCH_MS:-100}"
@@ -188,8 +194,10 @@ start_ns3() {
     GREENRAN_NS3_FIXED_POWER_PERCENT="$GREENRAN_NS3_FIXED_POWER_PERCENT" \
     GREENRAN_NS3_ACTIVE_CELLS="$GREENRAN_NS3_ACTIVE_CELLS" \
     GREENRAN_NS3_USE_MC_UE_DEVICES="$GREENRAN_NS3_USE_MC_UE_DEVICES" \
+    GREENRAN_NS3_E2LTE_ENABLED="$GREENRAN_NS3_E2LTE_ENABLED" \
     GREENRAN_NS3_E2NR_ENABLED="$GREENRAN_NS3_E2NR_ENABLED" \
     GREENRAN_NS3_E2DU_ENABLED="$GREENRAN_NS3_E2DU_ENABLED" \
+    GREENRAN_NS3_E2_CONTROL_ENABLED="$GREENRAN_NS3_E2_CONTROL_ENABLED" \
     GREENRAN_NS3_E2CUUP_ENABLED="$GREENRAN_NS3_E2CUUP_ENABLED" \
     GREENRAN_NS3_ENABLE_E2_FILE_LOGGING="$GREENRAN_NS3_ENABLE_E2_FILE_LOGGING" \
     GREENRAN_NS3_BEARER_STATS_EPOCH_MS="$GREENRAN_NS3_BEARER_STATS_EPOCH_MS" \
@@ -212,6 +220,7 @@ start_tasam_actuator() {
   setsid env \
     GREENRAN_TASAM_CONTROL_SOCKET_PATH="$GREENRAN_TASAM_CONTROL_SOCKET_PATH" \
     GREENRAN_TASAM_ACTUATOR_STATUS_PATH="$GREENRAN_TASAM_ACTUATOR_STATUS_PATH" \
+    GREENRAN_TASAM_ACTUATOR_CHILD_PID_PATH="$GREENRAN_STATE_DIR/xapp_tasam_actuator_child.pid" \
     GREENRAN_E2_NODE_MANIFEST="$GREENRAN_E2_NODE_MANIFEST" \
     GREENRAN_TASAM_EXPECTED_E2_NODES="${GREENRAN_TASAM_EXPECTED_E2_NODES:-3}" \
     "$PROJECT_ROOT/scripts/tasam_actuator_supervisor.sh" \
@@ -275,6 +284,34 @@ stop_instance_pid_file() {
   kill -TERM -- "-$pid" 2>/dev/null || kill -TERM "$pid" 2>/dev/null || true
 }
 
+stop_tasam_actuator_instance() {
+  local pid_file="$1"
+  local child_pid_file="$2"
+  if [[ -f "$pid_file" ]]; then
+    local pid
+    pid="$(cat "$pid_file" 2>/dev/null || true)"
+    if [[ "$pid" =~ ^[0-9]+$ ]]; then
+      local -a children=()
+      mapfile -t children < <(
+        ps -eo pid=,pgid=,args= |
+          awk -v process_group="$pid" '$2 == process_group && index($0, "xapp_tasam_actuator") { print $1 }'
+      )
+      local child
+      for child in "${children[@]}"; do
+        [[ "$child" =~ ^[0-9]+$ ]] && kill -TERM "$child" 2>/dev/null || true
+      done
+      sleep 1
+      for child in "${children[@]}"; do
+        if [[ "$child" =~ ^[0-9]+$ ]] && kill -0 "$child" 2>/dev/null; then
+          kill -KILL "$child" 2>/dev/null || true
+        fi
+      done
+    fi
+  fi
+  stop_instance_pid_file "$pid_file"
+  stop_instance_pid_file "$child_pid_file"
+}
+
 wait_for_tasam_actuator_ready() {
   local timeout_s="${GREENRAN_TASAM_E2_READY_TIMEOUT_S:-120}"
   local deadline=$((SECONDS + timeout_s))
@@ -326,7 +363,10 @@ PY
 }
 
 stop_instance_services_after_preflight_failure() {
-  stop_instance_pid_file "${GREENRAN_XAPP_TASAM_PID:-$GREENRAN_STATE_DIR/xapp_tasam_actuator.pid}"
+  stop_instance_pid_file "${GREENRAN_INFLUX_SYNC_PID:-$GREENRAN_STATE_DIR/influx_sync.pid}"
+  stop_tasam_actuator_instance \
+    "${GREENRAN_XAPP_TASAM_PID:-$GREENRAN_STATE_DIR/xapp_tasam_actuator.pid}" \
+    "$GREENRAN_STATE_DIR/xapp_tasam_actuator_child.pid"
   stop_instance_pid_file "$GREENRAN_CSV_PID"
   stop_instance_pid_file "$GREENRAN_NS3_SUPERVISOR_PID"
   stop_instance_pid_file "$GREENRAN_RIC_PID"
@@ -350,6 +390,13 @@ start_rapp() {
     GREENRAN_NS3_FIXED_POWER_PERCENT="${GREENRAN_NS3_FIXED_POWER_PERCENT:-}" \
     python3 "$PROJECT_ROOT/src/rapp_orchestrator.py" --synthetic 0 --interval "$GREENRAN_ORCHESTRATOR_INTERVAL" > "$GREENRAN_RAPP_LOG" 2>&1 &
   echo $! > "$GREENRAN_RAPP_PID"
+  sleep 1
+}
+
+start_influx_sync_service() {
+  set_cgroup_prefix collectors
+  setsid "${CGROUP_PREFIX[@]}" /bin/bash -lc "cd '$PROJECT_ROOT' && python3 ./scripts/sync_greenran_ue_metrics_live.py --db '$GREENRAN_DB_PATH' --influx-url 'http://$GREENRAN_INFLUXDB_HOST:$GREENRAN_INFLUXDB_PORT' --interval '$GREENRAN_INFLUX_SYNC_INTERVAL' --freshness-seconds '$GREENRAN_INFLUX_SYNC_FRESHNESS_SECONDS' --checkpoint '$GREENRAN_INFLUX_SYNC_CHECKPOINT'" > "$GREENRAN_INFLUX_SYNC_LOG" 2>&1 &
+  echo $! > "$GREENRAN_INFLUX_SYNC_PID"
   sleep 1
 }
 
@@ -438,6 +485,7 @@ if [[ "${GREENRAN_TASAM_REQUIRE_E2_READY_BEFORE_RAPP:-0}" == "1" ]]; then
   fi
 fi
 start_if_missing "$GREENRAN_RAPP_PID" start_rapp
+start_if_missing "$GREENRAN_INFLUX_SYNC_PID" start_influx_sync_service
 if [[ "${GREENRAN_DB_SNAPSHOT_ENABLED:-1}" == "1" ]]; then
   start_if_missing "$GREENRAN_DB_SNAPSHOT_PID" start_db_snapshot_service
 else

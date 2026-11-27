@@ -205,6 +205,7 @@ UeManager::UeManager (Ptr<LteEnbRrc> rrc, uint16_t rnti, State s, uint8_t compon
     m_pendingConnectToMmWave (false),
     m_sourceX2apId (0),
     m_sourceCellId (0),
+    m_targetCellId (0),
     m_needPhyMacConfiguration (false),
     m_x2forwardingBufferSize (0),
     m_maxx2forwardingBufferSize (2*1024),
@@ -435,6 +436,12 @@ UeManager::SetSource (uint16_t sourceCellId, uint16_t sourceX2apId)
 {
   m_sourceX2apId = sourceX2apId;
   m_sourceCellId = sourceCellId;
+}
+
+void
+UeManager::SetTargetCellId (uint16_t targetCellId)
+{
+  m_targetCellId = targetCellId;
 }
 
 std::pair<uint16_t, uint16_t>
@@ -1310,6 +1317,7 @@ UeManager::SendUeContextRelease ()
       m_rrc->m_x2SapProvider->SendUeContextRelease (ueCtxReleaseParams);
       SwitchToState (CONNECTED_NORMALLY);
       m_rrc->m_handoverEndOkTrace (m_imsi, m_rrc->ComponentCarrierToCellId (m_componentCarrierId), m_rnti);
+      m_rrc->m_handoverEndOkDetailsTrace(m_imsi, m_sourceCellId, m_targetCellId, m_rnti);
       break;
 
     default:
@@ -1558,6 +1566,7 @@ UeManager::RecvRrcConnectionRequest (LteRrcSap::RrcConnectionRequest msg)
         else
           {
             NS_LOG_INFO ("rejecting connection request for RNTI " << m_rnti);
+            m_rrc->m_connectionRejectedTrace(msg.ueIdentity, m_rrc->m_cellId, m_rnti);
 
             // send RRC CONNECTION REJECT to UE
             LteRrcSap::RrcConnectionReject rejectMsg;
@@ -1756,6 +1765,7 @@ UeManager::RecvRrcConnectionReconfigurationCompleted (LteRrcSap::RrcConnectionRe
           params.cellId = m_rrc->m_lteCellId; // just a placeholder to find the correct X2 socket in EpcX2
           // Notify the LTE eNB
           m_rrc->m_handoverEndOkTrace (m_imsi, m_rrc->m_cellId, m_rnti);
+          m_rrc->m_handoverEndOkDetailsTrace(m_imsi, m_sourceCellId, m_targetCellId, m_rnti);
           m_rrc->m_x2SapProvider->SendSecondaryCellHandoverCompleted(params);
           SwitchToState(CONNECTED_NORMALLY);
           NS_LOG_INFO("m_queuedHandoverRequestCellId " << m_queuedHandoverRequestCellId);
@@ -3076,6 +3086,10 @@ LteEnbRrc::GetTypeId (void)
                      "Fired upon successful RRC connection establishment.",
                      MakeTraceSourceAccessor (&LteEnbRrc::m_connectionEstablishedTrace),
                      "ns3::LteEnbRrc::ConnectionHandoverTracedCallback")
+    .AddTraceSource ("ConnectionRejected",
+                     "Fired when an RRC connection request is explicitly rejected.",
+                     MakeTraceSourceAccessor (&LteEnbRrc::m_connectionRejectedTrace),
+                     "ns3::LteEnbRrc::ConnectionHandoverTracedCallback")
     .AddTraceSource ("ConnectionReconfiguration",
                      "trace fired upon RRC connection reconfiguration",
                      MakeTraceSourceAccessor (&LteEnbRrc::m_connectionReconfigurationTrace),
@@ -3088,6 +3102,10 @@ LteEnbRrc::GetTypeId (void)
                      "trace fired upon successful termination of a handover procedure",
                      MakeTraceSourceAccessor (&LteEnbRrc::m_handoverEndOkTrace),
                      "ns3::LteEnbRrc::ConnectionHandoverTracedCallback")
+    .AddTraceSource ("HandoverEndOkDetails",
+                     "Successful handover with source and target cell IDs.",
+                     MakeTraceSourceAccessor (&LteEnbRrc::m_handoverEndOkDetailsTrace),
+                     "ns3::LteEnbRrc::HandoverEndOkDetailsTracedCallback")
     .AddTraceSource ("RecvMeasurementReport",
                      "trace fired when measurement report is received",
                      MakeTraceSourceAccessor (&LteEnbRrc::m_recvMeasurementReportTrace),
@@ -5064,6 +5082,7 @@ LteEnbRrc::DoRecvHandoverRequest (EpcX2SapUser::HandoverRequestParams req)
 
   Ptr<UeManager> ueManager = GetUeManager (rnti);
   ueManager->SetSource (req.sourceCellId, req.oldEnbUeX2apId);
+  ueManager->SetTargetCellId (req.targetCellId);
   ueManager->SetImsi (req.mmeUeS1apId);
   ueManager->SetIsMc (req.isMc);
   RegisterImsiToRnti(req.mmeUeS1apId, rnti);

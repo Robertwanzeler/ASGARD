@@ -32,10 +32,39 @@ kill_pid_file() {
 }
 
 kill_pid_file "$STATE_DIR/rapp.pid"
+kill_pid_file "$STATE_DIR/influx_sync.pid"
 kill_pid_file "$STATE_DIR/csv_metrics.pid"
 kill_pid_file "$STATE_DIR/xapp_slicer.pid"
 kill_pid_file "$STATE_DIR/xapp_energy.pid"
 kill_pid_file "$STATE_DIR/xapp_vehicle.pid"
+stop_tasam_actuator() {
+  local pid_file="$STATE_DIR/xapp_tasam_actuator.pid"
+  local child_pid_file="$STATE_DIR/xapp_tasam_actuator_child.pid"
+  if [[ -f "$pid_file" ]]; then
+    local pid
+    pid="$(cat "$pid_file" 2>/dev/null || true)"
+    if [[ "$pid" =~ ^[0-9]+$ ]]; then
+      local -a children=()
+      mapfile -t children < <(
+        ps -eo pid=,pgid=,args= |
+          awk -v process_group="$pid" '$2 == process_group && index($0, "xapp_tasam_actuator") { print $1 }'
+      )
+      local child
+      for child in "${children[@]}"; do
+        [[ "$child" =~ ^[0-9]+$ ]] && kill -TERM "$child" 2>/dev/null || true
+      done
+      sleep 1
+      for child in "${children[@]}"; do
+        if [[ "$child" =~ ^[0-9]+$ ]] && kill -0 "$child" 2>/dev/null; then
+          kill -KILL "$child" 2>/dev/null || true
+        fi
+      done
+    fi
+  fi
+  kill_pid_file "$pid_file"
+  kill_pid_file "$child_pid_file"
+}
+stop_tasam_actuator
 kill_pid_file "$STATE_DIR/ns3.pid"
 kill_pid_file "$STATE_DIR/ns3_supervisor.pid"
 kill_pid_file "$STATE_DIR/ric.pid"
@@ -75,6 +104,7 @@ kill_process_tree_by_pattern() {
 
 kill_matching_state_dir "csv_to_metrics.py"
 kill_matching_state_dir "rapp_orchestrator.py"
+kill_matching_state_dir "sync_greenran_ue_metrics_live.py"
 kill_matching_state_dir "snapshot_sqlite_db.py"
 kill_matching_state_dir "run_tasam_article_export.py"
 kill_matching_state_dir "run_tasam_online_controlled.py"

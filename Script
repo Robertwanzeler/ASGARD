@@ -1,0 +1,197 @@
+import matplotlib.pyplot as plt
+import numpy as np
+
+# ==============================
+# Dados do experimento
+# ==============================
+
+# GreenRAN
+epochs = np.array([50, 100, 200, 400])
+greenran = np.array([0.00, 0.06, 0.76, 0.96])
+
+# Barras de erro (valores aproximados visualmente)
+greenran_error = np.array([0.04, 0.06, 0.06, 0.06])
+
+# Random
+random_x = 0
+random_y = 0.05
+random_error = 0.06
+
+# GraphSAGE
+graphsage_x = 400
+graphsage_y = 0.00
+graphsage_error = 0.06
+
+# ==============================
+# Configuração da figura
+# ==============================
+
+fig, ax = plt.subplots(figsize=(7, 7))
+
+# ==============================
+# GreenRAN
+# ==============================
+
+ax.plot(
+    epochs,
+    greenran,
+    color='green',
+    linewidth=2,
+    marker='s',
+    markersize=9,
+    markerfacecolor='green',
+    markeredgecolor='black',
+    label='GreenRAN',
+    zorder=3
+)
+
+# Barras de erro
+ax.errorbar(
+    epochs,
+    greenran,
+    yerr=greenran_error,
+    fmt='none',
+    ecolor='green',
+    elinewidth=1.5,
+    capsize=4,
+    alpha=0.6,
+    zorder=2
+)
+
+# Região sombreada
+ax.fill_between(
+    epochs,
+    greenran,
+    0,
+    color='green',
+    alpha=0.12
+)
+
+# ==============================
+# Random
+# ==============================
+
+ax.errorbar(
+    random_x,
+    random_y,
+    yerr=random_error,
+    fmt='^',
+    color='red',
+    markerfacecolor='red',
+    markeredgecolor='black',
+    markersize=11,
+    capsize=4,
+    elinewidth=1.5,
+    label='Random',
+    zorder=4
+)
+
+# ==============================
+# GraphSAGE
+# ==============================
+
+ax.errorbar(
+    graphsage_x,
+    graphsage_y,
+    yerr=graphsage_error,
+    fmt='o',
+    color='gold',
+    markerfacecolor='gold',
+    markeredgecolor='black',
+    markersize=12,
+    capsize=4,
+    elinewidth=1.5,
+    label='GraphSAGE',
+    zorder=4
+)
+
+# ==============================
+# Anotações
+# ==============================
+
+ax.annotate(
+    'GreenRAN',
+    xy=(400, 0.96),
+    xytext=(350, 1.02),
+    fontsize=9,
+    fontweight='bold',
+    bbox=dict(
+        boxstyle='round',
+        facecolor='lightgreen',
+        edgecolor='black'
+    )
+)
+
+ax.annotate(
+    'Random',
+    xy=(0, random_y),
+    xytext=(-20, -0.06),
+    fontsize=9,
+    fontweight='bold',
+    bbox=dict(
+        boxstyle='round',
+        facecolor='lightcoral',
+        edgecolor='black'
+    )
+)
+
+ax.annotate(
+    'GraphSAGE',
+    xy=(400, graphsage_y),
+    xytext=(340, 0.05),
+    fontsize=9,
+    fontweight='bold',
+    bbox=dict(
+        boxstyle='round',
+        facecolor='lightyellow',
+        edgecolor='black'
+    )
+)
+
+# ==============================
+# Eixos e formatação
+# ==============================
+
+ax.set_xlabel(
+    'Epochs for Threshold (0.9)',
+    fontsize=12,
+    fontweight='bold'
+)
+
+ax.set_ylabel(
+    'Score Indirect',
+    fontsize=12,
+    fontweight='bold'
+)
+
+ax.set_xticks([0, 50, 100, 200, 400])
+
+ax.set_ylim(-0.10, 1.16)
+ax.set_xlim(-25, 440)
+
+ax.grid(
+    True,
+    linestyle=':',
+    alpha=0.4
+)
+
+# ==============================
+# Ajustes finais
+# ==============================
+
+plt.tight_layout()
+
+# Salvar figura
+plt.savefig(
+    'comparison_indirect_threshold_0_9.png',
+    dpi=300,
+    bbox_inches='tight'
+)
+
+plt.savefig(
+    'comparison_indirect_threshold_0_9.pdf',
+    bbox_inches='tight'
+)
+
+plt.show()
+

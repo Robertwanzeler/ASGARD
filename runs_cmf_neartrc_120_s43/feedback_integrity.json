@@ -1,0 +1,7 @@
+{
+  "schema": "greenran.feedback_integrity.v1",
+  "feedback_drained": true,
+  "pending_after_shutdown": false,
+  "invalid_for_analysis": false,
+  "reason": ""
+}

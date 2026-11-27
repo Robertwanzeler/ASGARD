@@ -26,6 +26,8 @@
 #include <ns3/object.h>
 
 #include <fstream>
+#include <map>
+#include <utility>
 
 namespace ns3
 {
@@ -53,6 +55,12 @@ class MmWaveMacTrace : public Object
      * \param fileName the intended filename
      */
     void SetOutputFilename(std::string fileName);
+    void SetSchedCellLoadOutputFilename(std::string fileName);
+
+    /**
+     * Write the accumulated per-cell scheduler symbol counters.
+     */
+    static void WriteSchedCellLoadSummary();
 
     /**
      * Callback used to trace the reception of a scheduling decision by the eNB and from the
@@ -65,10 +73,23 @@ class MmWaveMacTrace : public Object
                                         MmWaveEnbMac::MmWaveSchedTraceInfo schedParams);
 
   private:
+    static void EnsureSchedCellLoadHeader();
+    static void AppendSchedCellLoadRow(uint16_t cellId,
+                                       uint8_t componentCarrierId,
+                                       uint64_t windowStart,
+                                       double windowEnd,
+                                       uint64_t dataSymbols,
+                                       uint64_t availableSymbols);
+
     static std::ofstream
         m_schedAllocTraceFile; //!< Output stream for the scheduling allocations trace
     static std::string
         m_schedAllocTraceFilename; //!< Output filename for the scheduling allocations trace
+    static std::string m_schedCellLoadOutputFilename;
+    static std::map<std::pair<uint16_t, uint8_t>, std::pair<uint64_t, uint64_t>>
+        m_schedCellLoadCounters;
+    static std::map<std::pair<uint16_t, uint8_t>, uint64_t> m_schedCellLoadWindowStarts;
+    static bool m_schedCellLoadHeaderWritten;
 };
 
 } // namespace mmwave

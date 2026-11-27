@@ -1086,6 +1086,9 @@ MmWaveEnbMac::TraceSchedInfo(MmWaveMacSchedSapUser::SchedConfigIndParameters ind
     MmWaveSchedTraceInfo mmWaveSchedInfo;
     mmWaveSchedInfo.m_indParam = ind;
     mmWaveSchedInfo.m_ccId = m_componentCarrierId;
+    NS_ASSERT(m_phyMacConfig != nullptr);
+    mmWaveSchedInfo.m_cellId = m_cellId;
+    mmWaveSchedInfo.m_symbolsPerSlot = m_phyMacConfig->GetSymbPerSlot();
 
     m_schedEnbInfo(mmWaveSchedInfo);
 }

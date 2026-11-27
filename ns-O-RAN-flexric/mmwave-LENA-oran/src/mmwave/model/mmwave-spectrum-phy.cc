@@ -94,6 +94,16 @@ MmWaveSpectrumPhy::GetTypeId (void)
           .AddTraceSource ("State", "State Value to trace",
                            MakeTraceSourceAccessor (&MmWaveSpectrumPhy::m_intState),
                            "ns3::TracedValueCallback::Int32")
+          .AddTraceSource (
+              "CrossCellInterference",
+              "Actual post-channel foreign-cell energy overlapping a useful DL reception.",
+              MakeTraceSourceAccessor (&MmWaveSpectrumPhy::m_crossCellInterferenceTrace),
+              "ns3::TracedCallback::Uint64Uint8Uint16Uint16DoubleDoubleDoubleDouble")
+          .AddTraceSource (
+              "ServingCellReception",
+              "Actual completed useful DL reception at a UE after channel and beamforming.",
+              MakeTraceSourceAccessor (&MmWaveSpectrumPhy::m_servingCellReceptionTrace),
+              "ns3::TracedCallback::Uint64Uint8Uint16DoubleDoubleDouble")
           .AddAttribute ("MakeItSleep", "Make the base station to sleep {by default false].",
                          BooleanValue (false),
                          MakeBooleanAccessor (&MmWaveSpectrumPhy::m_sleepEnabled),
@@ -133,6 +143,9 @@ MmWaveSpectrumPhy::Reset ()
   m_rxControlMessageList.clear ();
   m_transportBlocks.clear ();
   m_rxPacketBurstList.clear ();
+  m_currentDesiredRxPsd = nullptr;
+  m_activeCrossCellSignals.clear ();
+  m_currentCrossCellOverlaps.clear ();
   //m_txPacketBurst = 0;
   //m_rxSpectrumModel = 0;
 }
@@ -279,7 +292,107 @@ MmWaveSpectrumPhy::SetNoisePowerSpectralDensity (Ptr<const SpectrumValue> noiseP
   NS_LOG_FUNCTION (this << noisePsd);
   NS_ASSERT (noisePsd);
   m_rxSpectrumModel = noisePsd->GetSpectrumModel ();
+  m_noisePsd = noisePsd;
   m_interferenceData->SetNoisePowerSpectralDensity (noisePsd);
+}
+
+double
+MmWaveSpectrumPhy::CalculateSharedPowerW (const SpectrumValue& lhs,
+                                           const SpectrumValue& rhs) const
+{
+  if (lhs.GetSpectrumModelUid () != rhs.GetSpectrumModelUid ())
+    {
+      return 0.0;
+    }
+
+  SpectrumValue shared (lhs.GetSpectrumModel ());
+  const size_t numBands = lhs.GetSpectrumModel ()->GetNumBands ();
+  for (size_t band = 0; band < numBands; ++band)
+    {
+      // PSDs are zero outside the allocated resource blocks.  Integrating
+      // only their common support means this reports interference on the RBs
+      // of the useful signal, never a whole-band proxy.
+      if (lhs[band] > 0.0 && rhs[band] > 0.0)
+        {
+          shared[band] = lhs[band];
+        }
+    }
+  return Integral (shared);
+}
+
+void
+MmWaveSpectrumPhy::PruneActiveCrossCellSignals ()
+{
+  const Time now = Simulator::Now ();
+  m_activeCrossCellSignals.erase (
+      std::remove_if (m_activeCrossCellSignals.begin (),
+                      m_activeCrossCellSignals.end (),
+                      [now] (const ActiveCrossCellSignal& signal) { return signal.m_end <= now; }),
+      m_activeCrossCellSignals.end ());
+}
+
+void
+MmWaveSpectrumPhy::EmitCrossCellInterference ()
+{
+  Ptr<MmWaveUeNetDevice> ueRx = DynamicCast<MmWaveUeNetDevice> (GetDevice ());
+  Ptr<McUeNetDevice> mcUeRx = DynamicCast<McUeNetDevice> (GetDevice ());
+  if (m_currentDesiredRxPsd == nullptr || (!ueRx && !mcUeRx))
+    {
+      m_currentCrossCellOverlaps.clear ();
+      return;
+    }
+
+  const uint64_t imsi = ueRx ? ueRx->GetImsi () : mcUeRx->GetImsi ();
+  const double noisePowerW = m_noisePsd == nullptr
+                                 ? 0.0
+                                 : CalculateSharedPowerW (*m_noisePsd, *m_currentDesiredRxPsd);
+  for (const CrossCellOverlap& overlap : m_currentCrossCellOverlaps)
+    {
+      const double interfererPowerW =
+          CalculateSharedPowerW (*overlap.m_interfererPsd, *m_currentDesiredRxPsd);
+      if (interfererPowerW <= 0.0 || overlap.m_overlapDuration <= Seconds (0))
+        {
+          continue;
+        }
+      const double desiredPowerW =
+          CalculateSharedPowerW (*m_currentDesiredRxPsd, *overlap.m_interfererPsd);
+      m_crossCellInterferenceTrace (imsi,
+                                    m_componentCarrierId,
+                                    m_cellId,
+                                    overlap.m_interfererCellId,
+                                    desiredPowerW,
+                                    interfererPowerW,
+                                    noisePowerW,
+                                    overlap.m_overlapDuration.GetSeconds ());
+    }
+  m_currentCrossCellOverlaps.clear ();
+}
+
+void
+MmWaveSpectrumPhy::EmitServingCellReception ()
+{
+  Ptr<MmWaveUeNetDevice> ueRx = DynamicCast<MmWaveUeNetDevice> (GetDevice ());
+  Ptr<McUeNetDevice> mcUeRx = DynamicCast<McUeNetDevice> (GetDevice ());
+  if (m_currentDesiredRxPsd == nullptr || (!ueRx && !mcUeRx) ||
+      m_firstRxDuration <= Seconds (0))
+    {
+      return;
+    }
+  const uint64_t imsi = ueRx ? ueRx->GetImsi () : mcUeRx->GetImsi ();
+  const double desiredPowerW = Integral (*m_currentDesiredRxPsd);
+  const double noisePowerW = m_noisePsd == nullptr
+                                 ? 0.0
+                                 : CalculateSharedPowerW (*m_noisePsd, *m_currentDesiredRxPsd);
+  if (desiredPowerW <= 0.0 || noisePowerW <= 0.0)
+    {
+      return;
+    }
+  m_servingCellReceptionTrace (imsi,
+                               m_componentCarrierId,
+                               m_cellId,
+                               desiredPowerW,
+                               noisePowerW,
+                               m_firstRxDuration.GetSeconds ());
 }
 
 void
@@ -445,6 +558,27 @@ MmWaveSpectrumPhy::StartRx (Ptr<SpectrumSignalParameters> params)
             }
           else
             {
+              // This is the actual PSD at this receiver after propagation and
+              // beamforming.  Keep it even while idle: a foreign signal can
+              // begin before the useful frame and still overlap it.
+              PruneActiveCrossCellSignals ();
+              const Time signalEnd = Simulator::Now () + mmwaveDataRxParams->duration;
+              m_activeCrossCellSignals.push_back (
+                  {mmwaveDataRxParams->cellId, mmwaveDataRxParams->psd, signalEnd});
+
+              const bool isUeReceiver = ueRx || rxMcUe;
+              if (isUeReceiver && m_state == RX_DATA && m_currentDesiredRxPsd != nullptr)
+                {
+                  const Time usefulEnd = m_firstRxStart + m_firstRxDuration;
+                  const Time overlapEnd = std::min (signalEnd, usefulEnd);
+                  if (overlapEnd > Simulator::Now ())
+                    {
+                      m_currentCrossCellOverlaps.push_back (
+                          {mmwaveDataRxParams->cellId,
+                           mmwaveDataRxParams->psd,
+                           overlapEnd - Simulator::Now ()});
+                    }
+                }
               NS_LOG_LOGIC (this << " not in sync with this signal (cellId="
                                  << mmwaveDataRxParams->cellId << ", m_cellId=" << m_cellId << ")");
             }
@@ -489,6 +623,21 @@ MmWaveSpectrumPhy::StartRxData (Ptr<MmwaveSpectrumSignalParametersDataFrame> par
             // first transmission, i.e., we're IDLE and we start RX
             m_firstRxStart = Simulator::Now ();
             m_firstRxDuration = params->duration;
+            m_currentDesiredRxPsd = params->psd->Copy ();
+            m_currentCrossCellOverlaps.clear ();
+            PruneActiveCrossCellSignals ();
+            const Time usefulEnd = m_firstRxStart + m_firstRxDuration;
+            for (const ActiveCrossCellSignal& signal : m_activeCrossCellSignals)
+              {
+                const Time overlapEnd = std::min (signal.m_end, usefulEnd);
+                if (overlapEnd > Simulator::Now ())
+                  {
+                    m_currentCrossCellOverlaps.push_back (
+                        {signal.m_interfererCellId,
+                         signal.m_interfererPsd,
+                         overlapEnd - Simulator::Now ()});
+                  }
+              }
             NS_LOG_LOGIC (this << " scheduling EndRx with delay " << params->duration.GetSeconds ()
                                << "s");
 
@@ -506,6 +655,7 @@ MmWaveSpectrumPhy::StartRxData (Ptr<MmwaveSpectrumSignalParametersDataFrame> par
             // won't be correct
             NS_ASSERT ((m_firstRxStart == Simulator::Now ()) &&
                        (m_firstRxDuration == params->duration));
+            (*m_currentDesiredRxPsd) += (*params->psd);
           }
 
         if (params->packetBurst && !params->packetBurst->GetPackets ().empty ())
@@ -607,6 +757,9 @@ void
 MmWaveSpectrumPhy::EndRxData ()
 {
   NS_ASSERT (m_state = RX_DATA);
+
+  EmitServingCellReception ();
+  EmitCrossCellInterference ();
 
   m_interferenceData->EndRx (); // trigger the SINR computation
 

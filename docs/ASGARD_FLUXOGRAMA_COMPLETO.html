@@ -1,0 +1,365 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ASGARD — Implementação Completa (near-RT RIC · non-RT RIC)</title>
+<script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+<style>
+  :root { --bg:#0d1117; --card:#161b22; --fg:#e6edf3; --muted:#8b949e;
+          --green:#3fb950; --blue:#58a6ff; --amber:#d29922; --red:#f85149; --purple:#bc8cff; --cyan:#39c5cf; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--fg);
+         font-family:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif; }
+  header { padding:24px 32px; border-bottom:1px solid #30363d; }
+  h1 { margin:0; font-size:1.6rem; }
+  header p { margin:6px 0 0; color:var(--muted); font-size:.95rem; }
+  main { max-width:1600px; margin:0 auto; padding:24px 20px 60px; }
+  section { background:var(--card); border:1px solid #30363d; border-radius:10px;
+            padding:20px; margin-bottom:22px; }
+  h2 { font-size:1.15rem; margin:0 0 4px; }
+  h2.armd { color:var(--purple); }
+  h2.tasam { color:var(--green); }
+  h2.join { color:var(--blue); }
+  h2.ops { color:var(--cyan); }
+  .sub { color:var(--muted); font-size:.85rem; margin:0 0 14px; }
+  .mermaid { background:#fff; border-radius:8px; padding:12px; overflow:auto; }
+  .mermaid.big { min-height:760px; padding:24px; }
+  .mermaid.big svg { max-width:none; width:130% !important; height:auto !important; min-height:700px; }
+  table { width:100%; border-collapse:collapse; font-size:.82rem; }
+  th,td { text-align:left; padding:8px 10px; border-bottom:1px solid #30363d; vertical-align:top; }
+  th { color:var(--muted); font-weight:600; }
+  code { background:#21262d; padding:2px 6px; border-radius:5px; font-size:.85em; color:var(--green); }
+  .note { color:var(--muted); font-size:.9rem; line-height:1.6; }
+  .legend { display:flex; flex-wrap:wrap; gap:10px; margin-top:12px; font-size:.8rem; }
+  .legend span { padding:4px 10px; border-radius:6px; }
+  .lg-armd { background:#2d1b4e; color:#e8d9ff; border:1px solid #bc8cff; }
+  .lg-tasam { background:#123d24; color:#d6ffe0; border:1px solid #3fb950; }
+  .lg-judge { background:#0d2f5e; color:#d6ecff; border:1px solid #58a6ff; }
+  .lg-shield { background:#5a3a0a; color:#ffe9c2; border:1px solid #d29922; }
+  .lg-e2 { background:#5a1414; color:#ffd6d6; border:1px solid #f85149; }
+  .lg-ctx { background:#1a2332; color:#e6edf3; border:1px solid #8b949e; }
+  .lg-ns3 { background:#1c2a3a; color:#e6edf3; border:1px solid #8b949e; }
+  .lg-ric { background:#2d1b4e; color:#e8d9ff; border:1px solid #bc8cff; }
+  .lg-xapp { background:#123d24; color:#d6ffe0; border:1px solid #3fb950; }
+  .lg-rapp { background:#0d2f5e; color:#d6ecff; border:1px solid #58a6ff; }
+  .lg-radio { background:#5a1414; color:#ffd6d6; border:1px solid #f85149; }
+  .lg-data { background:#161b22; color:#e6edf3; border:1px solid #8b949e; }
+  ul { line-height:1.7; }
+</style>
+</head>
+<body>
+<header>
+  <h1>ASGARD — Implementação Completa (near-RT RIC · non-RT RIC)</h1>
+  <p><strong>ASGARD</strong> = rApp + ARMD + TA-SAM + Decision Engine + escudos + feedback · rApp = Non-RT RIC · FlexRIC = Near-RT RIC · ns-3 = simulador</p>
+  <div class="legend">
+    <span class="lg-ctx">Contexto (CARLA)</span>
+    <span class="lg-ns3">ns-3 simulador</span>
+    <span class="lg-ric">FlexRIC near-RT RIC</span>
+    <span class="lg-xapp">xApps</span>
+    <span class="lg-rapp">rApp non-RT RIC</span>
+    <span class="lg-armd">ARMD / grafos</span>
+    <span class="lg-tasam">TA-SAM / alocação</span>
+    <span class="lg-judge">Decision Engine</span>
+    <span class="lg-shield">Escudos / segurança</span>
+    <span class="lg-radio">E2SM-RC / rádio</span>
+    <span class="lg-data">Data Lake</span>
+  </div>
+</header>
+<main>
+
+<!-- ===================== 0. FLUXO OPERACIONAL ===================== -->
+<section>
+  <h2 class="ops">0. Fluxo operacional completo (caixa por caixa)</h2>
+  <p class="sub">CARLA → ns-3 → FlexRIC (near-RT RIC) → xApps → rApp (non-RT RIC) → ASGARD → E2SM-RC → rádio → Data Lake</p>
+  <div class="mermaid big">
+flowchart TD
+    classDef ctx fill:#1a2332,stroke:#8b949e,color:#e6edf3;
+    classDef ns3 fill:#1c2a3a,stroke:#8b949e,color:#e6edf3;
+    classDef ric fill:#2d1b4e,stroke:#bc8cff,color:#e8d9ff;
+    classDef xapp fill:#123d24,stroke:#3fb950,color:#d6ffe0;
+    classDef rapp fill:#0d2f5e,stroke:#58a6ff,color:#d6ecff;
+    classDef armd fill:#2d1b4e,stroke:#bc8cff,color:#e8d9ff;
+    classDef radio fill:#5a1414,stroke:#f85149,color:#ffd6d6;
+    classDef data fill:#161b22,stroke:#8b949e,color:#e6edf3;
+
+    C["CARLA<br/>contexto veicular<br/>veículos, mobilidade, handover"]
+    NS["ns-3.42 + mmWave/LTE<br/>tráfego, mobilidade, SINR<br/>RngRun, sim_time"]
+    KPM["KPM / PDCP / RLC / PHY<br/>métricas por UE e DU"]
+    FLEX["FlexRIC nearRT-RIC<br/>transporte E2 · KPM · controle"]
+    SL["xApp: slicer<br/>intents de slice"]
+    EN["xApp: energy saver<br/>intents de energia"]
+    TA["xApp: TA-SAM actuator<br/>bundle greenran.control"]
+    VC["xApp: vehicle control<br/>intents veiculares"]
+    RAPP["rApp Non-RT RIC<br/>regras + Data Lake + E2"]
+    ARMD["ARMD<br/>GraphSAGE temporal<br/>congela cenário"]
+    TASAM["TA-SAM<br/>SAC + SAM seletivo<br/>aloca RB/potência/sleep"]
+    JUDGE["Decision Engine<br/>arbitra + penaliza"]
+    SHIELDS["Escudos<br/>safety_shield · sla_floor<br/>dynamic_floor"]
+    E2["E2SM-RC nativo<br/>SET_POWER / SLEEP_COMMIT / GBR"]
+    RAD["Rádio<br/>potência · RBs · sleep"]
+    DL["Data Lake (SQLite)<br/>decisões · PDCP · feedback · energia"]
+
+    C --> NS
+    NS --> KPM
+    KPM --> FLEX
+    FLEX --> SL
+    FLEX --> EN
+    FLEX --> TA
+    FLEX --> VC
+    SL --> RAPP
+    EN --> RAPP
+    TA --> RAPP
+    VC --> RAPP
+    RAPP --> ARMD
+    ARMD --> TASAM
+    TASAM --> JUDGE
+    JUDGE --> SHIELDS
+    SHIELDS --> E2
+    E2 --> RAD
+    RAD --> NS
+    RAPP --> DL
+    FLEX --> DL
+
+    class C ns3;
+    class NS,KPM ns3;
+    class FLEX ric;
+    class SL,EN,TA,VC xapp;
+    class RAPP rapp;
+    class ARMD armd;
+    class TASAM tasam;
+    class JUDGE judge;
+    class SHIELDS shield;
+    class E2,RAD radio;
+    class DL data;
+  </div>
+  <p class="note"><strong>Leitura:</strong> CARLA fornece contexto veicular para o ns-3, que simula rádio, mobilidade e tráfego. O FlexRIC (near-RT RIC) coleta KPM via E2 e despacha para xApps. Os xApps enviam intents para o rApp (non-RT RIC), que roda o ASGARD: ARMD classifica risco e publica envelope, TA-SAM propõe alocação, Decision Engine arbitra e aplica escudos, emitindo bundles E2SM-RC para o rádio. O Data Lake persiste tudo para auditoria.</p>
+</section>
+
+<!-- ===================== 1. ARMD ===================== -->
+<section>
+  <h2 class="armd">1. ARMD — guardião dos grafos (src/rapp_armd_runtime.py)</h2>
+  <p class="sub">GraphSAGE temporal congelado · classifica risco · autoridade assimétrica</p>
+  <div class="mermaid">
+flowchart TD
+    classDef armd fill:#2d1b4e,stroke:#bc8cff,color:#e8d9ff;
+    classDef data fill:#1c2a3a,stroke:#8b949e,color:#e6edf3;
+    classDef judge fill:#0d2f5e,stroke:#58a6ff,color:#d6ecff;
+    classDef shield fill:#5a3a0a,stroke:#d29922,color:#ffe9c2;
+
+    A["Grafos do sistema<br/>agent / parameter / kpi / service / mitigation / arbiter"] --> B["Arestas: direta, indireta, implícita<br/>features P1-P7 + KPIs K1-K4"]
+    B --> C["Protocolo article00 (10 seeds)<br/>+ datasets de conflito 50/150/450"]
+    C --> D["Encoder GraphSAGE temporal<br/>PyTorch puro, sem DGL/PyG"]
+    D --> E["Aprende reconstruindo:<br/>1) séries temporais (MSE)<br/>2) adjacência (correlação)<br/>3) link predictor → conflitos futuros"]
+    E --> F["Pacote híbrido CONGELADO<br/>src/rapp_armd_runtime.py · modo assist"]
+    G["Métricas vivas do Data Lake<br/>KPM PDCP real por UE/DU"] --> F
+    F --> H{"Classificação<br/>confiança mín. 0,85"}
+    H -->|ALLOWED| I["CLEAR<br/>sem restrição adicional"]
+    H -->|CONDITIONAL| J["ADVISORY<br/>publica restrições"]
+    H -->|BLOCKED| K["HARD_VETO<br/>envelope de segurança obrigatório"]
+    I --> L["Veredito ARMD → Decision Engine"]
+    J --> L
+    K --> L
+    L --> M["Autoridade assimétrica:<br/>PODE escalar severidade<br/>NUNCA reduz proteção"]
+
+    class A,B,C,D,E,F,I,J,L,M armd;
+    class G data;
+    class H judge;
+    class K shield;
+  </div>
+  <p class="note"><strong>Onde está:</strong> <code>src/rapp_armd_runtime.py</code> (classe <code>ArmdRuntime</code>, métodos <code>advise()</code>, <code>_classify_armd_safety_level()</code>); modelos em <code>runs/graphsage_article00_hybrid_final/</code>. Config: <code>GREENRAN_ARMD_MODE=assist</code>, <code>GREENRAN_ARMD_SUMMARY=runs/graphsage_article00_hybrid_final/hybrid_final_summary.json</code>.</p>
+</section>
+
+<!-- ===================== 2. TA-SAM ===================== -->
+<section>
+  <h2 class="tasam">2. TA-SAM — alocador de recursos (src/rapp_marl_shadow.py)</h2>
+  <p class="sub">SAC + sharpness-aware minimization seletiva · um agente por DU · checkpoint congelado</p>
+  <div class="mermaid">
+flowchart TD
+    classDef tasam fill:#123d24,stroke:#3fb950,color:#d6ffe0;
+    classDef shield fill:#5a3a0a,stroke:#d29922,color:#ffe9c2;
+    classDef e2 fill:#5a1414,stroke:#f85149,color:#ffd6d6;
+    classDef judge fill:#0d2f5e,stroke:#58a6ff,color:#d6ecff;
+
+    A["Estado MARL exportado pelo runtime<br/>3 DUs: camera_edge / sensor_mixed / vehicle_edge"] --> B["Agente por DU<br/>SAC + SAM seletivo"]
+    B --> C["SAM seletivo:<br/>rho 0,5 → 0,01<br/>seletor por variância do TD-error (threshold 0,1)"]
+    C --> D["Checkpoint congelado<br/>tasam_marl_actors.pt"]
+    D --> E["Proposta de ALOCAÇÃO:<br/>RBs por slice (eMBB/mMTC/URLLC)<br/>potência por DU (25–100%)<br/>sleep (SLEEP_COMMIT)"]
+    E --> F{"Modo de controle"}
+    F -->|"assistant_only_control<br/>(combined / ASGARD)"| G["TA-SAM propõe<br/>Decision Engine arbitra e aplica"]
+    F -->|"tasam_full_control<br/>(energia online)"| H["TA-SAM aplica direto<br/>em estados não-críticos"]
+    G --> I["Escudos de última linha:<br/>tasam_safety_shield · tasam_sla_floor · tasam_dynamic_floor"]
+    H --> I
+    I --> J["Bundle greenran.control v3/v4<br/>→ xApp tasam_actuator → E2SM-RC"]
+    J --> K["Ack + readback nativo → Data Lake<br/>learning_meter: só decisão APLICADA pontua"]
+
+    class A,B,C,D,E,G,H tasam;
+    class F judge;
+    class I shield;
+    class J,K e2;
+  </div>
+  <p class="note"><strong>Onde está:</strong> <code>src/rapp_marl_shadow.py</code> (classe <code>MarlShadowEvaluator</code>, métodos <code>evaluate()</code>, <code>apply_armd_policy_envelope()</code>); treino em <code>drlexp/</code> (SAC + SAM); checkpoint em <code>runs/tasam_greenran_train_20260808/tasam_selective/seed_00XX/tasam_selective/tasam_marl_actors.pt</code>. Config: <code>GREENRAN_TASAM_ADVISOR_ENABLED=1</code>, <code>GREENRAN_TASAM_ADVISOR_MODE=assistant_only_control</code>.</p>
+</section>
+
+<!-- ===================== 3. ASGARD EM OPERAÇÃO ===================== -->
+<section>
+  <h2 class="join">3. ASGARD em operação — hierarquia, não disputa</h2>
+  <p class="sub">ARMD limita · TA-SAM aloca · Decision Engine aplica · feedback penaliza</p>
+  <div class="mermaid big">
+flowchart LR
+    classDef armd fill:#2d1b4e,stroke:#bc8cff,color:#e8d9ff;
+    classDef tasam fill:#123d24,stroke:#3fb950,color:#d6ffe0;
+    classDef judge fill:#0d2f5e,stroke:#58a6ff,color:#d6ecff;
+    classDef shield fill:#5a3a0a,stroke:#d29922,color:#ffe9c2;
+    classDef e2 fill:#5a1414,stroke:#f85149,color:#ffd6d6;
+    classDef data fill:#1c2a3a,stroke:#8b949e,color:#e6edf3;
+
+    A["ARMD<br/>publishes envelope<br/>floor + severity"] --> ENV{"State"}
+
+    ENV -->|ALLOWED| ALLOWED["floor only"]
+    ENV -->|CONDITIONAL| COND["reinforced floor"]
+    ENV -->|BLOCKED| BLOCK["no cut<br/>100%"]
+
+    ALLOWED --> T["TA-SAM optimizes<br/>r_ran/r_ai · 25–100%"]
+    COND --> T
+    BLOCK --> ISO["TA-SAM isolated"]
+
+    T --> J{"Decision Engine"}
+    ISO --> J
+
+    J -->|"separated (today)"| W["action = TA-SAM<br/>envelope = metadata"]
+    J -->|joint| JNT["joint<br/>ARMD floor + TA-SAM"]
+
+    W --> SH["Shields"]
+    JNT --> SH
+    SH --> E2["E2SM-RC"]
+    E2 --> ACK["Ack + readback"]
+
+    ACK --> FB["Feedback<br/>error 0/0.5/1.0<br/>tasam_credit"]
+    FB --> LM{"training eligible"}
+    LM -->|yes| REP["replay"]
+    LM -->|no| AUD["audit"]
+
+    class A,ALLOWED,COND,BLOCK armd;
+    class T tasam;
+    class ISO,W,SH shield;
+    class FB,LM,REP,AUD data;
+    class ENV,J,JNT judge;
+    class E2,ACK e2;
+  </div>
+  <p class="note"><strong>Ponto-chave:</strong> não há disputa. O ARMD <em>nunca</em> aloca — ele publica o envelope (piso + severidade). O TA-SAM <em>sempre</em> aloca dentro desse envelope, exceto em <code>HARD_VETO</code>, quando é isolado e o ARMD/rApp assume com 100% de potência. Hoje o Decision Engine roda em <code>competitive</code> (<code>rapp_orchestrator.py:5114</code>) e grava só a proposta do TA-SAM — o envelope fica como metadado, então o pacote <code>joint</code> nunca é formado. No <code>cooperative_hierarchy</code>, o mesmo encadeamento passa a ser registrado explicitamente (<code>rapp_judge.py:191-286</code>). A penalização do TA-SAM roda no ciclo seguinte (<code>rapp_judge.py:1000-1066</code>): erro de estado 0 / 0.5 / 1.0, sinal +1 / −1 / −2 e crédito <code>joint = 0,5×ARMD + 0,5×TA-SAM</code>.</p>
+</section>
+
+<!-- ===================== 4. TA-SAM POR CENÁRIO ===================== -->
+<section>
+  <h2 class="join">4. TA-SAM by scenario</h2>
+  <p class="sub">Three behaviors defined by the envelope</p>
+  <div class="mermaid">
+flowchart TD
+    classDef armd fill:#2d1b4e,stroke:#bc8cff,color:#e8d9ff;
+    classDef tasam fill:#123d24,stroke:#3fb950,color:#d6ffe0;
+    classDef shield fill:#5a3a0a,stroke:#d29922,color:#ffe9c2;
+    classDef e2 fill:#5a1414,stroke:#f85149,color:#ffd6d6;
+
+    A["ARMD publica envelope"] --> B{"ALLOWED"}
+    B -->|sim| C["TA-SAM otimiza livre"]
+    B -->|não| D["CONDITIONAL"]
+    D -->|sim| E["TA-SAM com margem reforçada"]
+    D -->|não| F["BLOCKED"]
+    F --> G["TA-SAM isolado · ARMD/rApp 100%"]
+
+    C --> H["Judge → E2SM-RC"]
+    E --> H
+    G --> H
+
+    class A armd;
+    class C,E tasam;
+    class G,H shield;
+    class B,D,F data;
+  </div>
+  <p class="note"><strong>Onde está:</strong> <code>rapp_orchestrator.py:make_decision()</code> (linha 3581), <code>rapp_armd_runtime.py:_classify_armd_safety_level()</code>, <code>rapp_judge.py:decide()</code>, <code>rapp_orchestrator.py:4970-5002</code> e <code>:5145-5188</code>.</p>
+</section>
+
+<!-- ===================== 5. DECISION ENGINE ===================== -->
+<section>
+  <h2 class="join">5. Decision Engine record</h2>
+  <p class="sub"><code>GREENRAN_ASSISTANT_JUDGE_COMPOSITION</code> · default preserva o comportamento atual</p>
+  <div class="mermaid">
+flowchart TD
+    classDef judge fill:#0d2f5e,stroke:#58a6ff,color:#d6ecff;
+    classDef armd fill:#2d1b4e,stroke:#bc8cff,color:#e8d9ff;
+    classDef tasam fill:#123d24,stroke:#3fb950,color:#d6ffe0;
+    classDef shield fill:#5a3a0a,stroke:#d29922,color:#ffe9c2;
+
+    A["ARMD<br/>envelope + severidade"] --> J{"Judge<br/>rapp_judge.py::decide()"}
+    T["TA-SAM<br/>proposta de alocação"] --> J
+    R["rApp-live<br/>regras + fallback"] --> J
+
+    J -->|"competitive (hoje)"| W["ação = proposta TA-SAM<br/>envelope = metadado"]
+    J -->|"cooperative_hierarchy (alvo)"| JNT["joint<br/>pisos ARMD + alocação TA-SAM"]
+
+    W --> SH["Escudos<br/>safety_shield · sla_floor · dynamic_floor"]
+    JNT --> SH
+    SH --> E2["E2SM-RC"]
+    E2 --> ACK["Ack + readback"]
+
+    ACK --> FB["Feedback<br/>erro 0 / 0.5 / 1.0<br/>tasam_credit"]
+    FB --> LM{"training eligible"}
+    LM -->|yes| REP["replay"]
+    LM -->|no| AUD["audit"]
+
+    class A armd;
+    class T tasam;
+    class R data;
+    class J,JNT judge;
+    class W,SH shield;
+    class E2,ACK e2;
+    class FB,LM,REP,AUD data;
+  </div>
+  <p class="note"><strong>Leitura:</strong> os três modos não mudam <em>quem limita e quem aloca</em> — isso é fixo por hierarquia. Eles mudam apenas <strong>o que o Judge escreve no rastro de auditoria e no crédito de aprendizado</strong>. Implementado em <code>rapp_judge.py</code>, como mecanismo interno do rApp.</p>
+</section>
+
+<!-- ===================== 6. TABELA DE ARQUIVOS ===================== -->
+<section>
+  <h2 class="join">6. Onde cada entidade está implementada</h2>
+  <p class="sub">Mapa de arquivos por componente — near-RT RIC (FlexRIC) e non-RT RIC (rApp)</p>
+  <table>
+    <tr><th>Componente</th><th>Arquivo principal</th><th>Função / classe / método</th></tr>
+    <tr><td><strong>ns-3 simulador</strong></td><td><code>ns-O-RAN-flexric/mmwave-LENA-oran/scratch/Energy_saving_with_cell_utilization_scenario.cc</code></td><td>Cenário mmWave/LTE, mobilidade, tráfego (UdpClient), RAN pressure profiles, E2 KPM, traces PDCP/RLC</td></tr>
+    <tr><td><strong>near-RT RIC</strong></td><td><code>flexric/</code> + <code>scripts/run_ric.sh</code></td><td>FlexRIC 2.0.0 — nearRT-RIC, transporte E2 (SCTP), KPM e E2SM-RC</td></tr>
+    <tr><td><strong>xApp: TA-SAM actuator</strong></td><td><code>flexric/examples/xApp/c/tasam_actuator/xapp_tasam_actuator.c</code></td><td>Traduz bundles <code>greenran.control</code> v2/v3/v4 em comandos E2SM-RC (SET_POWER, SLEEP_COMMIT, GBR)</td></tr>
+    <tr><td><strong>xApp: energy saver</strong></td><td><code>flexric/examples/xApp/c/energy_saver/xapp_energy_saver.c</code></td><td>xApp de economia de energia convencional</td></tr>
+    <tr><td><strong>xApp: slicer</strong></td><td><code>flexric/examples/xApp/c/slicer/xapp_slicer.c</code></td><td>xApp de fatiamento (slicing) de RBs por slice</td></tr>
+    <tr><td><strong>xApp: vehicle control</strong></td><td><code>src/xapp_vehicle_control.py</code></td><td>Controle veicular via E2 (Python-side)</td></tr>
+    <tr><td><strong>rApp orchestrator (non-RT RIC)</strong></td><td><code>src/rapp_orchestrator.py</code></td><td>Loop de 5 s; <code>make_decision()</code> (linha 3581); integra ARMD + TA-SAM + Judge + escudos; aplica E2SM-RC</td></tr>
+    <tr><td><strong>ARMD</strong></td><td><code>src/rapp_armd_runtime.py</code></td><td>GraphSAGE temporal congelado; <code>advise()</code>, <code>_classify_armd_safety_level()</code>; modo <code>assist</code>; só escala severidade</td></tr>
+    <tr><td><strong>TA-SAM</strong></td><td><code>src/rapp_marl_shadow.py</code></td><td><code>MarlShadowEvaluator</code>: <code>evaluate()</code>, <code>apply_armd_policy_envelope()</code>; checkpoint <code>tasam_marl_actors.pt</code></td></tr>
+    <tr><td><strong>Decision Engine (Judge)</strong></td><td><code>src/rapp_judge.py</code></td><td><code>decide()</code>, <code>apply_feedback()</code>, <code>_cooperative_resource_allocation()</code>, <code>_build_cooperative_proposal()</code>, <code>_proposal_error()</code></td></tr>
+    <tr><td><strong>Escudos / pisos</strong></td><td><code>src/tasam_safety_shield.py</code>, <code>tasam_sla_floor.py</code>, <code>tasam_dynamic_floor.py</code></td><td><code>safety_shield</code>, <code>sla_floor</code>, <code>dynamic_floor</code> (ledger sha256)</td></tr>
+    <tr><td><strong>Data Lake</strong></td><td><code>src/rapp_data_lake.py</code></td><td>SQLite em <code>$GREENRAN_STATE_DIR/rapp_data_lake.db</code>; <code>record_judge_outcome()</code>, <code>energy_commands</code></td></tr>
+    <tr><td><strong>Energia / calibração</strong></td><td><code>src/energy_calibration.py</code></td><td><code>state_power_w()</code>, <code>integrate_energy_events()</code>; config em <code>config/energy_calibration.json</code></td></tr>
+    <tr><td><strong>Infra / V2X / CARLA</strong></td><td><code>src/greenran_infra_budget.py</code>, <code>greenran_v2x_adaptive_reward.py</code>, <code>carla_bridge.py</code>, <code>carla_ns3_mapper.py</code></td><td>Orçamento de infra, recompensa V2X, ponte CARLA ↔ ns-3</td></tr>
+    <tr><td><strong>Trend / padrões</strong></td><td><code>src/rapp_trend_analysis.py</code>, <code>rapp_pattern_engine.py</code></td><td>Slope de latência, detecção de padrões</td></tr>
+    <tr><td><strong>Alertas / conflitos</strong></td><td><code>src/rapp_alerts.py</code>, <code>rapp_conflict_manager.py</code></td><td>Alertas e gestão de conflitos no rApp</td></tr>
+    <tr><td><strong>Política</strong></td><td><code>src/rapp_policy_consumer.py</code>, <code>rapp_policy_source.py</code></td><td>Consumo/aplicação de políticas A1</td></tr>
+    <tr><td><strong>Interface A1</strong></td><td><code>src/rapp_a1_interface.py</code></td><td>Interface A1 do rApp</td></tr>
+    <tr><td><strong>xApp manager</strong></td><td><code>src/rapp_xapp_manager.py</code></td><td>Ciclo de vida das xApps</td></tr>
+    <tr><td><strong>Runtime / paths</strong></td><td><code>src/greenran_runtime.py</code>, <code>greenran_paths.py</code></td><td>Env vars, diretórios, configuração</td></tr>
+    <tr><td><strong>Dashboard / segurança</strong></td><td><code>src/rapp_dashboard.py</code>, <code>greenran_api_security.py</code></td><td>Dashboard web (porta 5000) e segurança da API</td></tr>
+    <tr><td><strong>ARMD (modelo)</strong></td><td><code>runs/graphsage_article00_hybrid_final/</code>, <code>models/</code></td><td>Pacote híbrido GraphSAGE congelado (10 cenários, threshold 0.5)</td></tr>
+    <tr><td><strong>TA-SAM (checkpoint)</strong></td><td><code>runs/tasam_greenran_train_20260808/tasam_selective/seed_00XX/</code></td><td><code>tasam_marl_actors.pt</code> (SAC + SAM seletivo)</td></tr>
+    <tr><td><strong>Configuração</strong></td><td><code>config/</code></td><td><code>greenran_fixed_scenario.json</code>, <code>energy_calibration*.json</code>, <code>ml_thresholds.json</code>, <code>priority_classes.json</code>, <code>armd_greenran_series*</code>, <code>tasam_*_manifest.json</code></td></tr>
+    <tr><td><strong>Runners</strong></td><td><code>scripts/run_tasam_operational_assistant_only_10m.sh</code>, <code>run_tasam_operational_cmf_only_10m.sh</code>, <code>run_greenran_tasam_3du_wall10m.sh</code>, <code>run_ns3.sh</code>, <code>run_ric.sh</code>, <code>run_xapps_auto.sh</code></td><td>Launchers de cada braço (ASGARD, CMF, baseline) e de infra</td></tr>
+    <tr><td><strong>Build</strong></td><td><code>CMakeLists.txt</code>, <code>macros-and-definitions.cmake</code>, <code>ns-O-RAN-flexric/CMakeLists.txt</code></td><td>CMake para ns-3, FlexRIC, e2sim</td></tr>
+  </table>
+  <p class="note"><strong>Legenda de cores:</strong> 🟣 roxo = near-RT RIC (FlexRIC) e ARMD · 🟢 verde = xApps e TA-SAM · 🔵 azul = non-RT RIC (rApp) e Decision Engine · 🔴 vermelho = rádio/E2SM-RC · ⚪ cinza = infraestrutura/simulador/Data Lake</p>
+</section>
+
+</main>
+<script>
+  mermaid.initialize({ startOnLoad:true, theme:'dark',
+    themeVariables:{ primaryColor:'#1f6feb', primaryTextColor:'#e6edf3',
+      lineColor:'#8b949e', fontSize:'16px' } });
+</script>
+</body>
+</html>

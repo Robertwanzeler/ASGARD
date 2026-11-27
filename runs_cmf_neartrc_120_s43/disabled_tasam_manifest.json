@@ -1,0 +1,9 @@
+{
+  "schema": "greenran.tasam_ab_checkpoint_manifest.v1",
+  "best_run": {
+    "promote_shadow": false,
+    "run_dir": "",
+    "ab_label": "cmf_only_seed_43"
+  },
+  "evaluated_runs": []
+}

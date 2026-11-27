@@ -557,6 +557,34 @@ PROFILES["tasam_training_balanced_v6_1_v2x_gbr_deadline_mc_fallback_baseline_max
 # threshold: it simply exercises the controller in a controlled, non-critical
 # operating envelope.  Critical events remain covered by the separate
 # categorical curriculum and are still fail-safe when they occur in ns-3.
+# FASE BASELINE do artigo: carga cheia, SLA violado de propósito (sensores
+# desconectados) -> HARD_VETO permanente -> potencia travada em 100%.  A
+# latencia sobe pela congestion e a rede fica degradada como referencia.
+APP2_BASELINE_DEGRADED = {
+    **APP2_ALLOWED_STABLE,
+    "total_sensors": 25,
+    "connected_sensors": 14,
+    "error_sensors": 11,
+    "packet_loss_percent": 14.0,
+    "delivery_success_percent": 84.0,
+    "avg_latency_ms": 420.0,
+    "avg_rssi_dbm": -94.0,
+    "avg_battery_percent": 55.0,
+    "network_utilization_percent": 88.0,
+    "mode": "baseline_degraded",
+}
+
+PROFILES["tasam_baseline_degraded_v1"] = [
+    _stage(
+        "baseline_degraded",
+        3600,
+        app1=APP1_WARNING,
+        app2=APP2_BASELINE_DEGRADED,
+        vehicle=VEHICLE_ALLOWED_STABLE,
+        note="Fase BASELINE: carga cheia a 100%, SLA violado, veto permanente (referencia degradada do artigo).",
+    ),
+]
+
 PROFILES["tasam_training_economic_v4"] = [
     _stage(
         "allowed_bootstrap",

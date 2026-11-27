@@ -1,0 +1,473 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ASGARD — fluxo operacional completo</title>
+  <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+  <style>
+    :root {
+      --bg: #0d1117;
+      --card: #161b22;
+      --fg: #e6edf3;
+      --muted: #8b949e;
+      --green: #3fb950;
+      --blue: #58a6ff;
+      --amber: #d29922;
+      --red: #f85149;
+      --purple: #bc8cff;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--fg);
+      font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    }
+
+    header {
+      padding: 24px 32px;
+      border-bottom: 1px solid #30363d;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: 1.6rem;
+    }
+
+    header p {
+      margin: 6px 0 0;
+      color: var(--muted);
+      font-size: .95rem;
+    }
+
+    main {
+      max-width: 1600px;
+      margin: 0 auto;
+      padding: 24px 20px 60px;
+    }
+
+    section {
+      background: var(--card);
+      border: 1px solid #30363d;
+      border-radius: 10px;
+      padding: 20px;
+      margin-bottom: 22px;
+    }
+
+    h2 {
+      font-size: 1.15rem;
+      margin: 0 0 4px;
+    }
+
+    h2.armd {
+      color: var(--purple);
+    }
+
+    h2.tasam {
+      color: var(--green);
+    }
+
+    h2.join {
+      color: var(--blue);
+    }
+
+    .sub {
+      color: var(--muted);
+      font-size: .85rem;
+      margin: 0 0 14px;
+    }
+
+    .mermaid {
+      background: #fff;
+      border-radius: 8px;
+      padding: 12px;
+      overflow: auto;
+    }
+
+    .mermaid.big {
+      min-height: 760px;
+      padding: 24px;
+    }
+
+    .mermaid.big svg {
+      max-width: none;
+      width: 130% !important;
+      height: auto !important;
+      min-height: 900px;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: .88rem;
+    }
+
+    th,
+    td {
+      text-align: left;
+      padding: 8px 10px;
+      border-bottom: 1px solid #30363d;
+      vertical-align: top;
+    }
+
+    th {
+      color: var(--muted);
+      font-weight: 600;
+    }
+
+    code {
+      background: #21262d;
+      padding: 2px 6px;
+      border-radius: 5px;
+      font-size: .85em;
+      color: var(--green);
+    }
+
+    pre {
+      background: #21262d;
+      padding: 14px;
+      border-radius: 8px;
+      overflow: auto;
+    }
+
+    pre code {
+      background: transparent;
+      padding: 0;
+    }
+
+    .tag {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 99px;
+      font-size: .75rem;
+      font-weight: 600;
+    }
+
+    .on {
+      background: rgba(63, 185, 80, .15);
+      color: var(--green);
+    }
+
+    .off {
+      background: rgba(248, 81, 73, .15);
+      color: var(--red);
+    }
+
+    .note {
+      color: var(--muted);
+      font-size: .9rem;
+      line-height: 1.6;
+    }
+
+    ul {
+      line-height: 1.7;
+    }
+
+    .legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 12px;
+      font-size: .8rem;
+    }
+
+    .legend span {
+      padding: 4px 10px;
+      border-radius: 6px;
+    }
+
+    .lg-armd {
+      background: #2d1b4e;
+      color: #e8d9ff;
+      border: 1px solid #bc8cff;
+    }
+
+    .lg-tasam {
+      background: #123d24;
+      color: #d6ffe0;
+      border: 1px solid #3fb950;
+    }
+
+    .lg-judge {
+      background: #0d2f5e;
+      color: #d6ecff;
+      border: 1px solid #58a6ff;
+    }
+
+    .lg-shield {
+      background: #5a3a0a;
+      color: #ffe9c2;
+      border: 1px solid #d29922;
+    }
+
+    .lg-e2 {
+      background: #5a1414;
+      color: #ffd6d6;
+      border: 1px solid #f85149;
+    }
+  </style>
+</head>
+
+<body>
+  <header>
+    <h1>ASGARD — fluxo operacional completo</h1>
+    <p><strong>ASGARD</strong> = rApp + ARMD + TA-SAM + Decision Engine + escudos + feedback. ARMD = risco/grafos ·
+      TA-SAM = alocação · Decision Engine = arbitragem (dentro do rApp) · escudos = piso de SLA</p>
+    <div class="legend">
+      <span class="lg-armd">ARMD / grafos</span>
+      <span class="lg-tasam">TA-SAM / alocação</span>
+      <span class="lg-judge">Decision Engine / arbitragem</span>
+      <span class="lg-shield">Escudos / segurança</span>
+      <span class="lg-e2">E2SM-RC / rádio</span>
+    </div>
+  </header>
+  <main>
+
+    <!-- ===================== FLUXO OPERACIONAL ===================== -->
+    <section>
+      <h2 class="join">0. Fluxo operacional completo (caixa por caixa)</h2>
+      <p class="sub">CARLA → ns-3 → FlexRIC → xApps → rApp/ASGARD → E2SM-RC → rádio</p>
+      <div class="mermaid big">
+flowchart TD
+    classDef ctx fill:#1a2332,stroke:#8b949e,color:#e6edf3;
+    classDef ns3 fill:#1c2a3a,stroke:#8b949e,color:#e6edf3;
+    classDef ric fill:#2d1b4e,stroke:#bc8cff,color:#e8d9ff;
+    classDef xapp fill:#123d24,stroke:#3fb950,color:#d6ffe0;
+    classDef rapp fill:#0d2f5e,stroke:#58a6ff,color:#d6ecff;
+    classDef radio fill:#5a1414,stroke:#f85149,color:#ffd6d6;
+    classDef data fill:#161b22,stroke:#8b949e,color:#e6edf3;
+
+    C["CARLA / contexto veicular<br/>veículos, mobilidade, handover<br/>velocidade 10-20 m/s"]
+    NS["ns-3.42 + mmWave/LTE<br/>tráfego, mobilidade, SINR<br/>RngRun, sim_time"]:::ns3
+    KPM["KPM / PDCP / RLC / PHY<br/>métricas por UE e DU"]:::ns3
+    FLEX["FlexRIC nearRT-RIC<br/>transporte E2 · KPM · controle"]:::ric
+    SL["xApp: slicer<br/>intents de slice"]:::xapp
+    EN["xApp: energy saver<br/>intents de energia"]:::xapp
+    TA["xApp: TA-SAM actuator<br/>bundle greenran.control"]:::xapp
+    VC["xApp: vehicle control<br/>intents veiculares"]:::xapp
+    RAPP["rApp Non-RT RIC<br/>regras + Data Lake + E2"]:::rapp
+    ASG["ASGARD (dentro do rApp)<br/>ARMD + TA-SAM + Decision Engine<br/>+ escudos + feedback"]:::rapp
+    E2["E2SM-RC nativo<br/>SET_POWER / SLEEP_COMMIT / GBR"]:::radio
+    RAD["Rádio (mmWave/LTE)<br/>potência · RBs · sleep"]:::radio
+    DL["Data Lake (SQLite)<br/>decisões · PDCP · feedback · energia"]:::data
+
+    C --> NS
+    NS --> KPM
+    KPM --> FLEX
+    FLEX --> SL
+    FLEX --> EN
+    FLEX --> TA
+    FLEX --> VC
+    SL --> RAPP
+    EN --> RAPP
+    TA --> RAPP
+    VC --> RAPP
+    RAPP --> ASG
+    ASG --> E2
+    E2 --> RAD
+    RAD --> NS
+    RAPP --> DL
+    FLEX --> DL
+
+    class C ctx;
+    class NS,KPM ns3;
+    class FLEX ric;
+    class SL,EN,TA,VC xapp;
+    class RAPP,ASG rapp;
+    class E2,RAD radio;
+    class DL data;
+      </div>
+    </section>
+
+    <!-- ===================== ARMD ===================== -->
+    <section>
+      <h2 class="armd">1. ARMD — o guardião dos grafos</h2>
+      <p class="sub">GraphSAGE temporal congelado · classifica risco · autoridade assimétrica (só escala severidade)</p>
+      <div class="mermaid">
+        flowchart TD
+        classDef armd fill:#2d1b4e,stroke:#bc8cff,color:#e8d9ff;
+        classDef data fill:#1c2a3a,stroke:#8b949e,color:#e6edf3;
+        classDef judge fill:#0d2f5e,stroke:#58a6ff,color:#d6ecff;
+        classDef shield fill:#5a3a0a,stroke:#d29922,color:#ffe9c2;
+
+        A["Grafos do sistema"]
+        --> B["Arestas de interferência"]
+        B --> C["Protocolo article00"]
+        C --> D["Encoder GraphSAGE"]
+        D --> E["Aprendizado (reconstrução)"]
+        E --> F["Pacote híbrido congelado"]
+
+        G["Métricas do Data Lake"] --> F
+        F --> H{"Classificação (conf.≥0,85)"}
+        H -->|ALLOWED| I["ALLOWED"]
+        H -->|CONDITIONAL| J["CONDITIONAL"]
+        H -->|BLOCKED| K["BLOCKED (HARD_VETO)"]
+
+        I --> L["Veredito ARMD"]
+        J --> L
+        K --> L
+        L --> M["Autoridade assimétrica"]
+
+        N["Dashboard /conflicts"] -.-> E
+
+        class A,B,C,D,E,F,I,J,L,M armd;
+        class G,N data;
+        class H judge;
+        class K shield;
+      </div>
+      <p class="note"><strong>Ponto-chave:</strong> o ARMD <em>não escolhe</em> RBs nem potência. Ele diz ao Decision
+        Engine se o cenário é seguro e, quando não é, impõe um envelope de segurança (BLOCKED / HARD_VETO). Código:
+        <code>rapp_armd_runtime.py:61</code> (<code>GREENRAN_ARMD_MODE=assist</code>) e
+        <code>rapp_orchestrator.py:4970-5002</code>.
+      </p>
+      <p class="note"><strong>Legenda dos nós:</strong></p>
+      <ul class="note">
+        <li><strong>Grafos do sistema</strong>: nós tipados — agent, parameter, kpi, service, mitigation, arbiter.</li>
+        <li><strong>Arestas de interferência</strong>: direta, indireta, implícita; features de pressão P1–P7 + KPIs K1–K4.</li>
+        <li><strong>Protocolo article00</strong>: 10 seeds + datasets de conflito 50/150/450.</li>
+        <li><strong>Encoder GraphSAGE</strong>: temporal, PyTorch puro (sem DGL/PyG).</li>
+        <li><strong>Aprendizado (reconstrução)</strong>: séries temporais (MSE), adjacência do grafo (correlação), link predictor → conflitos futuros.</li>
+        <li><strong>Pacote híbrido congelado</strong>: src/rapp_armd_runtime.py, modo assist.</li>
+        <li><strong>Métricas do Data Lake</strong>: KPM PDCP real por UE/DU.</li>
+        <li><strong>Classificação (conf.≥0,85)</strong>: ALLOWED / CONDITIONAL / BLOCKED.</li>
+        <li><strong>Veredito ARMD</strong>: consolidado para o Decision Engine.</li>
+        <li><strong>Autoridade assimétrica</strong>: pode escalar severidade, nunca reduz proteção.</li>
+        <li><strong>Dashboard /conflicts</strong>: arestas quentes confirmadas vs. baixo suporte.</li>
+      </ul>
+    </section>
+
+    <!-- ===================== TA-SAM ===================== -->
+    <section>
+      <h2 class="tasam">2. TA-SAM — quem propõe a alocação</h2>
+      <p class="sub">SAC + sharpness-aware minimization seletiva · um agente por DU · checkpoint congelado no ASGARD</p>
+      <div class="mermaid">
+        flowchart TD
+        classDef tasam fill:#123d24,stroke:#3fb950,color:#d6ffe0;
+        classDef shield fill:#5a3a0a,stroke:#d29922,color:#ffe9c2;
+        classDef e2 fill:#5a1414,stroke:#f85149,color:#ffd6d6;
+        classDef judge fill:#0d2f5e,stroke:#58a6ff,color:#d6ecff;
+
+        A["Estado MARL (3 DUs)"] -->        B["Agente por DU (SAC+SAM)"]
+        B --> C["SAM seletivo"]
+        C --> D["Checkpoint congelado"]
+
+        D --> E["Proposta de alocação"]
+        E --> F{"Modo de controle"}
+        F -->|"assistant_only_control<br />(combined / ASGARD)"| G["TA-SAM propõe"]
+        F -->|"tasam_full_control<br />(energia online)"| H["TA-SAM aplica direto"]
+
+        G --> I["Escudos de última linha"]
+        H --> I
+        I --> J["Bundle → E2SM-RC"]
+        J --> K["Ack + readback → Data Lake"]
+
+        class A,B,C,D,E,G,H tasam;
+        class F judge;
+        class I shield;
+        class J,K e2;
+      </div>
+      <p class="note"><strong>Ponto-chave:</strong> o TA-SAM é quem gera a <em>proposta concreta de alocação</em>. Em
+        <code>full_control</code>, o envelope do ARMD é desligado em estados não-críticos e a proposta crua do TA-SAM
+        vira a ação (<code>rapp_orchestrator.py:4984-4992</code>). Em estado crítico, o ARMD/rApp assume
+        (<code>rapp_orchestrator.py:5145-5188</code>).
+      </p>
+      <p class="note"><strong>Legenda dos nós:</strong></p>
+      <ul class="note">
+        <li><strong>Estado MARL (3 DUs)</strong>: camera_edge, sensor_mixed, vehicle_edge.</li>
+        <li><strong>Agente por DU (SAC+SAM)</strong>: um agente SAC por DU.</li>
+        <li><strong>SAM seletivo</strong>: rho 0,5 → 0,01, seletor por variância do TD-error (threshold 0,1).</li>
+        <li><strong>Checkpoint congelado</strong>: tasam_marl_actors.pt.</li>
+        <li><strong>Proposta de alocação</strong>: RBs por slice, potência por DU (25–100%), sleep (SLEEP_COMMIT).</li>
+        <li><strong>Modo de controle</strong>: assistant_only_control ou tasam_full_control.</li>
+        <li><strong>TA-SAM propõe</strong>: Decision Engine arbitra e aplica.</li>
+        <li><strong>TA-SAM aplica direto</strong>: em estados não-críticos.</li>
+        <li><strong>Escudos de última linha</strong>: safety_shield, sla_floor, dynamic_floor (ledger sha256).</li>
+        <li><strong>Bundle → E2SM-RC</strong>: greenran.control v3/v4 → xApp tasam_actuator → SET_POWER / SLEEP_COMMIT / GBR.</li>
+        <li><strong>Ack + readback → Data Lake</strong>: learning_meter só pontua decisão aplicada.</li>
+      </ul>
+    </section>
+
+    <!-- ===================== JUNTOS ===================== -->
+    <section>
+      <h2 class="join">3. ASGARD in operation</h2>
+      <p class="sub">Hierarchy, not contention: ARMD limits · TA-SAM allocates · Decision Engine applies · feedback
+        penalizes</p>
+      <div class="mermaid big">
+        flowchart TD
+        classDef armd fill:#2d1b4e,stroke:#bc8cff,color:#e8d9ff;
+        classDef tasam fill:#123d24,stroke:#3fb950,color:#d6ffe0;
+        classDef judge fill:#0d2f5e,stroke:#58a6ff,color:#d6ecff;
+        classDef shield fill:#5a3a0a,stroke:#d29922,color:#ffe9c2;
+        classDef e2 fill:#5a1414,stroke:#f85149,color:#ffd6d6;
+        classDef data fill:#1c2a3a,stroke:#8b949e,color:#e6edf3;
+
+        A["ARMD"] --> ENV{"State"}
+
+
+        ENV --> ALLOWED["ALLOWED"]
+        ENV -->CONDITIONAL["CONDITIONAL"]
+        ENV -->BLOCKED["BLOCKED"]
+
+        ALLOWED --> T["TA-SAM"]
+        CONDITIONAL --> T
+        BLOCKED --> J{"Decision Engine"}
+
+        T --> J{"Decision Engine"}
+
+        J --> E2["E2SM-RC"]
+        E2 --> ACK["Application confirmed"]
+
+        ACK --> FB["Reward signal"]
+        FB --> LM{"training eligible"}
+        LM --> REP["replay"]
+        LM --> AUD["audit"]
+
+        class A,ALLOWED,CONDITIONAL,BLOCKED armd;
+        class T tasam;
+        class FB,LM,REP,AUD data;
+        class ENV,J judge;
+        class E2,ACK e2;
+      </div>
+      <p class="note"><strong>Ponto-chave:</strong> não há disputa. O ARMD <em>nunca</em> aloca — ele publica o envelope
+        (piso + severidade). O TA-SAM <em>sempre</em> aloca dentro desse envelope, exceto em <code>HARD_VETO</code>,
+        quando é isolado e o ARMD/rApp assume com 100% de potência. Hoje o Decision Engine roda em
+        <code>competitive</code> (<code>rapp_orchestrator.py:5114</code>) e grava só a proposta do TA-SAM — o envelope
+        fica como metadado. No <code>cooperative_hierarchy</code>, o mesmo encadeamento passa a ser registrado
+        explicitamente (<code>rapp_judge.py:191-286</code>). A penalização do TA-SAM roda no ciclo seguinte
+        (<code>rapp_judge.py:1000-1066</code>): erro de estado 0 / 0.5 / 1.0, sinal +1 / −1 / −2 e crédito
+        <code>joint = 0,5×ARMD + 0,5×TA-SAM</code>.
+      </p>
+      <p class="note"><strong>Legenda dos nós:</strong></p>
+      <ul class="note">
+        <li><strong>ARMD</strong>: guardião dos grafos.</li>
+        <li><strong>State</strong>: ALLOWED / CONDITIONAL / BLOCKED.</li>
+        <li><strong>TA-SAM</strong>: propõe a alocação.</li>
+        <li><strong>Decision Engine</strong>: arbitra e aplica.</li>
+        <li><strong>E2SM-RC</strong>: executa a ação no rádio.</li>
+        <li><strong>Application confirmed</strong>: ack + readback do estado real.</li>
+        <li><strong>Reward signal</strong>: erro de estado e crédito do TA-SAM.</li>
+        <li><strong>training eligible</strong>: elegível para treino (replay) ou só auditoria (audit).</li>
+        <li><strong>replay</strong>: entra no treino do TA-SAM.</li>
+        <li><strong>audit</strong>: só registro histórico.</li>
+      </ul>
+    </section>
+
+  </main>
+  <script>
+    mermaid.initialize({
+      startOnLoad: true, theme: 'dark',
+      themeVariables: {
+        primaryColor: '#1f6feb', primaryTextColor: '#e6edf3',
+        lineColor: '#8b949e', fontSize: '28px'
+      }
+    });
+  </script>
+</body>
+
+</html>

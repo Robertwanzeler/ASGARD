@@ -1,0 +1,59 @@
+{
+  "policy_type": "energy_saving",
+  "interface": "A1",
+  "timestamp": 1794945434,
+  "valid_until": 1794945734,
+  "source": "rApp-ResourceOptimizer",
+  "status": "CONDITIONAL",
+  "policy_id": "energy_1794945434798",
+  "ack_required": true,
+  "waiting_ack": true,
+  "rules": {
+    "allow_cell_shutdown": false,
+    "allow_mmwave_off": false,
+    "min_coverage": "PARTIAL",
+    "restore_immediately": false
+  },
+  "decision": {
+    "energy_saver": "CONDITIONAL",
+    "action": "FULL_POWER_GUARD",
+    "reason": "C\u00c2MERA: Throughput 25.4Mbps em [25-30Mbps] - margem protegida",
+    "confidence": 0.85,
+    "pattern": null,
+    "agent_override": false,
+    "agent_policy": null
+  },
+  "recommendations": {
+    "cell_off_allowed": false,
+    "mmwave_off_allowed": false,
+    "emergency_restore": false,
+    "armd_verified": true,
+    "armd_protection_escalation": false
+  },
+  "armd": {
+    "enabled": true,
+    "mode": "assist",
+    "scenario": "greenran_global_noop",
+    "domain": "global",
+    "source": "runtime_neutral",
+    "confidence": 0.0,
+    "proposal_present": true,
+    "proposal_valid": true,
+    "proposal_kind": "neutral_noop",
+    "override_applied": false,
+    "expected_energy_saver": "CONDITIONAL",
+    "expected_action": "FULL_POWER_GUARD",
+    "reason": "no validated ARMD risk matched; neutral proposal",
+    "evidence": [],
+    "selected_assistant": "",
+    "selected_proposal_id": "",
+    "rapp_judge_conflict_type": "",
+    "proposal_applied_exactly": false
+  },
+  "pattern_window": {
+    "start": "16:00",
+    "end": "17:00",
+    "confidence": 0.3,
+    "reason": "business_hours"
+  }
+}

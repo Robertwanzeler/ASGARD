@@ -3,7 +3,7 @@
 **Data do snapshot atualizado:** 06/10/2026 (BRT)
 **Snapshots anteriores:** 14/09/2026, 11/09/2026 (BRT)
 **Escopo:** estado da simulação, objetivo científico e validade da comparação principal do artigo
-**Comparação principal:** `rApp-only` versus `ASGARD (rApp + ARMD assist + TA-SAM)`
+**Comparação experimental:** `Baseline × CMF × ASGARD`
 
 ## 1. Sumário executivo
 
@@ -11,23 +11,25 @@ O GreenRAN é uma plataforma experimental O-RAN para gerenciamento conjunto de
 recursos e energia, mantendo requisitos de qualidade para três classes de
 serviço: vídeo de vigilância, sensores mMTC e aplicações veiculares V2X.
 
-Neste relatório, o nome operacional do braço proposto é **ASGARD**: `rApp + ARMD
-assist + TA-SAM`. O baseline continua sendo `rApp-only`.
+Neste relatório, **ASGARD** é `rApp + ARMD assist + TA-SAM`. O baseline é
+`rApp-only`; CMF é um terceiro braço independente que acrescenta apenas
+detecção e mitigação de conflitos às regras convencionais do baseline.
 
 O objetivo do artigo é verificar se a extensão adaptativa e protegida do rApp
 melhora o compromisso entre economia de energia e atendimento de SLA quando
 comparada ao rApp convencional baseado em regras fixas.
 
-A comparação correta é:
+A comparação experimental correta é:
 
 | Braço | Composição | Função |
 |---|---|---|
 | Baseline | `rApp` determinístico | Decide por regras, limiares e fallback fixos; TA-SAM e ARMD ficam desabilitados |
-| Proposto | `rApp + TA-SAM + ARMD` | TA-SAM recomenda/adapta recursos e ARMD avalia risco antes da aplicação |
+| CMF | `rApp` determinístico + CMF standalone | Usa as mesmas entradas convencionais do baseline e arbitra conflitos; TA-SAM e ARMD ficam desabilitados |
+| ASGARD | `rApp + TA-SAM + ARMD` | TA-SAM recomenda/adapta recursos e ARMD avalia risco antes da aplicação |
 
-O rApp está presente nos dois braços. A comparação não é “com rApp versus sem
-rApp”. O SAC puro pode ser usado como diagnóstico complementar, mas não é o
-baseline principal desta pesquisa.
+O rApp está presente nos três braços. A comparação não é “com rApp versus sem
+rApp”; CMF também não é uma extensão do ASGARD. O SAC puro pode ser usado como
+diagnóstico complementar, mas não é o baseline principal desta pesquisa.
 
 No snapshot analisado, o projeto ainda está em desenvolvimento experimental.
 A infraestrutura de integração e a via de controle existem, mas ainda não há
@@ -42,12 +44,60 @@ foram cobertos (24–47 decisões nativas cada), o ator cortou potência até o
 piso de 25% e recuou sob confronto, entregando **−21,3% de energia média de
 ciclo (pico −30,7% em `vehicle_conditional`; −26,3% na DU mais carregada)**
 contra o baseline estático a 100%, com **penalidades idênticas às do baseline
-(64 VEHICLE_CRITICAL nos dois runs — zero amplificação pelos cortes)** e
-**SLA veicular em paridade (latência máx. 4,16 ms, perda 2,31%, zero veículos
-em risco)**. A simulação está íntegra e operacional. Nota de honestidade
+(64 VEHICLE_CRITICAL nos dois runs — zero amplificação pelos cortes)**.
+**A latência veicular (4,16 ms) ficou abaixo do alvo de 20 ms; a perda máxima
+observada foi 2,31%, contra 2,58% no baseline**. Como o relatório não apresenta
+uma fonte para um limite de perda veicular, esse valor é descritivo: não se
+classifica aqui como atendimento ou violação de SLA. “Zero veículos em risco”
+refere-se aos contadores de risco e autonomia, não é uma avaliação do limite de
+perda. A simulação valida o mecanismo, mas não permite concluir conformidade
+de perda com um critério externo. Nota de honestidade
 científica: essa evidência compara o ASGARD com autoridade nativa contra um
 baseline 100% estático — a comparação principal do artigo (`rApp-only` ×
 `ASGARD`) segue pendente da campanha formal pareada (r8).
+
+**Atualização de 28/10/2026 — campanha Baseline × CMF × ASGARD, seed 46.**
+Os braços Baseline e CMF passaram a aceitação de PDCP real e ausência de proxy.
+O CMF registrou 21 decisões standalone, todas classificadas como sem conflito e
+sem mitigação aplicada; portanto, esta carga não demonstrou efeito ativo do
+CMF. O braço ASGARD foi **inválido**: em uma decisão o Judge escolheu TA-SAM,
+mas a prontidão nativa ainda não permitia uma ação econômica e o atuador
+corretamente enviou failsafe em vez de aplicar TA-SAM (`proposal_applied_exactly`
+ficou `false`). A execução também encerrou sem drenar o feedback atrasado: só
+10 de 20 decisões tiveram feedback do Judge. O runner foi atualizado para
+manter o rApp ativo por até 60 s após a coleta em execuções futuras; isso não
+altera nem valida retroativamente esta rodada.
+Os indicadores de rede e energia desse braço são apenas descritivos e não
+sustentam uma conclusão comparativa. Os artefatos estão preservados em
+[`runs/baseline_cmf_asgard_validated_20261028_1736_seed46`](../runs/baseline_cmf_asgard_validated_20261028_1736_seed46/);
+esta rodada **não** comprova superioridade do ASGARD nem eficácia de mitigação
+do CMF.
+
+**Atualização CMF-only de 28/10/2026.** Sem repetir Baseline ou ASGARD, foi
+executado um teste funcional isolado do CMF com 18 decisões, PDCP real (285
+linhas, zero proxies), ARMD desligado e TA-SAM sem atuação. Para exercitar o
+arbitrador, o teste forneceu intents convencionais controladas: câmera em
+warning e redução de potência direcionada à mesma câmera. O CMF classificou
+1 conflito direto e selecionou `warning_service_guard`, produzindo a ação
+`CONDITIONAL_REDUCE`; as outras 17 decisões não tinham conflito. Isso confirma
+o caminho de detecção e arbitragem no rApp, mas **não** comprova efeito na rede:
+a ação selecionada não recebeu confirmação de aplicação pelo E2 nativo, e a
+decisão final permaneceu `BLOCKED`. A análise energética posterior confirmou
+zero eventos de potência aplicada e zero confirmações E2: a energia estimada
+foi 250,98 kJ, igual à referência a 100% de potência, ou **0% de economia**
+neste modelo. Portanto, o resultado é uma validação funcional controlada, não
+uma comparação de desempenho nem evidência de melhoria de latência/energia.
+O resumo detalhado está em
+[`cmf_summary.json`](../runs/cmf_functional_only_20261028_1925_seed46/cmf_summary.json);
+o resumo anterior de arbitragem continua em
+[`cmf_functional_summary.json`](../runs/cmf_functional_only_20261028_1925_seed46/cmf_functional_summary.json).
+O texto de motivo gravado nessa rodada chamou o conflito de “indirect”, embora
+o registro estruturado o classifique como “direct”; a mensagem foi corrigida
+no código e coberta por teste, sem editar os dados históricos da execução.
+O runner CMF agora gera automaticamente `cmf_summary.json` com energia
+modelada, economia relativa ao mesmo run em potência total, eventos de potência
+solicitada/aplicada, confirmações de atuação e métricas de SLA, distinguindo
+economia estimada de economia confirmada.
 
 A DRL do TA-SAM continua em desenvolvimento e treinamento online. O objetivo
 das próximas rodadas é treinar por mais tempo com transições econômicas
@@ -71,9 +121,10 @@ O GreenRAN deve demonstrar, sob a mesma carga e a mesma topologia, que o pacote
 8. produzir evidência reproduzível a partir de PDCP real e alinhamento temporal
    válido.
 
-A hipótese do artigo é sobre o **ganho do pacote completo**. A comparação de
-dois braços não permite atribuir separadamente um percentual de ganho ao
-TA-SAM ou ao ARMD.
+A hipótese do artigo é sobre o **ganho do pacote completo ASGARD**; o braço CMF
+é um controle independente para avaliar a mitigação de conflitos sem ARMD ou
+TA-SAM. A comparação não atribui ao CMF ganhos produzidos pelas políticas do
+ASGARD.
 
 ## 3. Arquitetura da simulação
 
@@ -113,7 +164,9 @@ Os requisitos operacionais usados nos avaliadores são, em resumo:
 
 - câmera: throughput mínimo de 25 Mbps e P95 de latência até 80 ms;
 - sensor: entrega mínima de 95%, perda máxima de 5% e P95 até 500 ms;
-- veículo: latência máxima de 20 ms e perda máxima de 1%.
+- veículo: latência máxima de 20 ms. A perda de pacotes é reportada como
+  métrica observada, sem um limite de conformidade neste relatório por falta de
+  referência documentada para esse critério.
 
 ### 3.2 Camadas de controle
 
@@ -163,9 +216,10 @@ três células mmWave mapeadas nos DUs lógicos 2, 3 e 4. Há mobilidade e
 handover para os veículos, e o controle desce por E2SM-RC (scheduler e
 potência). Os requisitos operacionais por classe: câmera com throughput
 mínimo de 25 Mbps e P95 até 80 ms; sensor com entrega mínima de 95%, perda
-máxima de 5% e P95 até 500 ms; veículo com latência máxima de 20 ms e perda
-máxima de 1%. As métricas vêm de PDCP real (sem proxy), RLC, PHY, SINR,
-handover e do scheduler.
+máxima de 5% e P95 até 500 ms; veículo com latência máxima de 20 ms. A perda
+veicular é mantida como métrica descritiva, sem limite de conformidade
+documentado neste relatório. As métricas vêm de PDCP real (sem proxy), RLC,
+PHY, SINR, handover e do scheduler.
 
 #### 3.3.2 Curriculum de confronto (alternador de cenário)
 
@@ -332,7 +386,47 @@ Esse runner gera um schedule pareado, executa os braços com a mesma seed e
 avalia os artefatos com uma porta de aceitação fail-closed. A existência do
 runner não significa que o par já foi concluído com evidência válida.
 
-### 4.3 SAC puro
+### 4.3 Braço independente: Baseline + CMF
+
+A comparação experimental será **Baseline × CMF × ASGARD**, com três braços
+independentes:
+
+| Braço | Política de decisão | ARMD/TA-SAM |
+|---|---|---|
+| Baseline | rApp determinístico convencional | desabilitados |
+| CMF | mesmas regras/intents convencionais do baseline, com detecção e mitigação de conflitos entre xApps | desabilitados |
+| ASGARD | rApp + ARMD + TA-SAM + Judge/safety shield | habilitados |
+
+O braço CMF não chama ARMD nem TA-SAM. Em `GREENRAN_CMF_MODE=standalone`, a
+camada observa as intenções convencionais de ENERGY, SLICER e VEHICLE e o estado
+de serviço dos sensores App2 mMTC, derivado das métricas e da prioridade já
+calculada pelo rApp baseline. Uma redução de potência em conflito direto com um
+domínio crítico é resolvida priorizando a proteção crítica; um conflito com
+estado de warning produz uma proteção condicional. Sem conflito, o CMF deixa a
+decisão baseline inalterada. O resultado e as intenções que fundamentaram a
+decisão são auditados em `decisions_history.rapp_cmf_result_json`.
+
+O executor nativo E2 é infraestrutura comum aos três braços e não representa
+uso do algoritmo TA-SAM no braço CMF. Topologia E2, workload, seed, perfil de
+eventos, duração, versões e parâmetros do executor devem ser mantidos iguais.
+Os braços devem rodar sequencialmente, em diretórios de estado separados.
+O modo `GREENRAN_CMF_MODE=cooperative` permanece disponível apenas para
+experimentos exploratórios ASGARD + CMF; esse braço combinado não responde à
+comparação independente acima.
+
+A classificação direta é usada quando a intenção de energia identifica o
+mesmo domínio em conflito. Sem alvo explícito, o compartilhamento da capacidade
+de rádio entre uma ação de redução e um serviço crítico/warning é classificado
+como indireto. O protótipo ainda não infere conflito implícito por correlação
+temporal de KPI.
+
+O runner pareado dos três braços é
+[`scripts/run_baseline_cmf_asgard_comparison.sh`](../scripts/run_baseline_cmf_asgard_comparison.sh).
+Ele executa Baseline, CMF e ASGARD sequencialmente com a mesma seed, duração e
+executor nativo. A execução exploratória anterior em `asgard_cmf_live_*` não
+deve ser apresentada como evidência do CMF independente.
+
+### 4.4 SAC puro
 
 SAC puro é a versão de diagnóstico em que a política usa SAC sem os elementos
 específicos do pacote TA-SAM e sem ARMD. Ele pode ajudar a entender o
@@ -621,15 +715,19 @@ SLA de propósito em `blocked`/`recovery`) e os cortes **não ampliaram nenhuma
 violação**. `ml_risk_cap_applied = False` em 239/239 decisões: nenhum guarda
 externo precisou intervir — a autorregulação do ator bastou.
 
-*SLA veicular (PDCP real, 5 veículos)*: latência máx. 4,16 ms vs 4,15 ms do
-baseline; perda máx. 2,31% vs 2,58% (melhor que o baseline); zero veículos em
-risco ou com autonomia degradada nos dois braços.
+*Métricas veiculares (PDCP real, 5 veículos)*: latência máx. 4,16 ms vs
+4,15 ms do baseline (ambas abaixo do alvo documentado de 20 ms). A perda máx.
+foi 2,31% no ASGARD e 2,58% no baseline; o ASGARD teve menor perda relativa.
+Como não há fonte documentada para um limite de perda, não se classifica esse
+resultado como atendimento ou violação de SLA. Zero veículos nos contadores de
+risco/autonomia é uma medida separada.
 
-> **Veredito da seção: ✅ OCORREU TUDO CERTO.** A simulação está validada de
-> ponta a ponta — autoridade nativa operante, cortes até o piso com recuo
-> sob confronto, 9/9 estágios cobertos, penalidades idênticas ao baseline
-> 100% (zero amplificação), SLA veicular em paridade, −21,3% de economia
-> média de ciclo (pico −30,7%), 81,9 kJ economizados na janela comparada.
+> **Veredito da seção:** a execução e o mecanismo de atuação foram validados
+> (autoridade nativa operante, cortes até o piso com recuo sob confronto, 9/9
+> estágios e penalidades iguais às do baseline), com −21,3% de economia média
+> (pico −30,7%) e 81,9 kJ economizados na janela comparada. A perda máxima
+> observada foi 2,31% (2,58% no baseline); sem uma referência documentada para
+> um limite de perda, esse resultado é reportado apenas como métrica descritiva.
 
 ## 7. Riscos de reprodutibilidade
 
@@ -712,22 +810,23 @@ testes automatizados do núcleo (694 testes). Em 06/10/2026 o mecanismo
 alcançou sua validação completa de ponta a ponta e a campanha foi
 **encerrada com sucesso, de acordo com o plano**: com autoridade nativa E2
 por DU, o ciclo de confronto integral (9/9 estágios) foi coberto com −21,3%
-de economia média (pico −30,7%; −26,3% na DU mais carregada), penalidades
-idênticas às do baseline a 100% (zero amplificação) e SLA veicular em
-paridade — perda de pacotes inclusive melhor que o baseline (2,31% vs
-2,58%), latência 4,16 ms e zero veículos em risco. O **ASGARD foi muito bom
-para a rede, melhorando bastante** seu desempenho energético sem custos de
-SLA: cortes até o piso de 25% com recuo inteligente sob confronto,
-autorregulação sem intervenção de guardas (239/239) e todos os serviços
-(câmera, sensores, V2X) preservados. Nota de escopo: os resultados comparam
+de economia média (pico −30,7%; −26,3% na DU mais carregada) e penalidades
+idênticas às do baseline a 100% (zero amplificação). A latência veicular
+(4,16 ms) ficou dentro do alvo de 20 ms. A perda observada foi 2,31% (2,58% no
+baseline), menor relativamente no ASGARD; como não há fonte documentada para
+um limite de perda, não se declara conformidade nem violação desse critério.
+Os cortes chegaram ao piso de 25% com recuo sob confronto,
+sem intervenção do guarda externo (239/239); isso valida o comportamento do
+mecanismo, não a conformidade de todos os serviços. Nota de escopo: os resultados comparam
 o ASGARD nativo contra um baseline estático a 100% (não o `rApp-only`
 pareado), que permanece como trabalho futuro. Assim, a conclusão final é:
 
-> **A simulação foi concluída em 06/10/2026, de acordo com o plano, e tudo
-> ocorreu bem. O ASGARD provou ser muito bom para a rede, melhorando-a
-> substancialmente: 21,3% de economia média de energia (pico 30,7%) com SLA
-> veicular em paridade, zero amplificação de penalidades e cobertura completa
-> do espaço de confronto (9/9 estágios).**
+> **A simulação foi concluída em 06/10/2026 e validou o mecanismo ASGARD:
+> 21,3% de economia média (pico 30,7%), sem amplificação das penalidades e
+> cobertura do confronto em 9/9 estágios. A latência veicular atendeu ao alvo,
+> enquanto a perda máxima foi 2,31% (2,58% no baseline). Sem fonte
+> documentada para um limite de perda, esse indicador é descritivo e não
+> fundamenta uma declaração de conformidade ou violação de SLA.**
 
 ## Referências internas
 

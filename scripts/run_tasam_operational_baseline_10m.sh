@@ -27,7 +27,7 @@ python3 "$SCRIPT_DIR/prepare_tasam_ab_manifest.py" --disabled --output "$MANIFES
 
 export GREENRAN_STATE_DIR="$RUN_DIR"
 export GREENRAN_FIXED_SCENARIO_CONFIG="$PROJECT_ROOT/config/greenran_fixed_scenario.json"
-export GREENRAN_SIM_TIME="100000"
+export GREENRAN_SIM_TIME="${GREENRAN_SIM_TIME:-100000}"
 export GREENRAN_WALL_TIME_LIMIT_SECONDS="${GREENRAN_WALL_TIME_LIMIT_SECONDS:-600}"
 export GREENRAN_WALL_KEEP_RIC="0"
 export GREENRAN_CLEAN_SCOPE="instance"

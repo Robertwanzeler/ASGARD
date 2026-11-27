@@ -13,6 +13,7 @@ from __future__ import annotations
 import json
 import os
 from copy import deepcopy
+from pathlib import Path
 from typing import Any, Dict
 
 from greenran_paths import CONFIG_DIR
@@ -29,6 +30,8 @@ DEFAULT_RUNTIME_CONFIG: Dict[str, Any] = {
     "orchestrator": {
         "interval_seconds": 5,
         "synthetic_days": 0,
+        "cmf_mode": "disabled",
+        "cmf_strategy": "priority_service",
     },
     "ml": {
         "enabled": True,
@@ -50,6 +53,8 @@ DEFAULT_RUNTIME_CONFIG: Dict[str, Any] = {
         "influxdb_host": "localhost",
         "influxdb_port": 8086,
         "influxdb_db": "influx",
+        "influxdb_user": "",
+        "influxdb_password": "",
         "gui_port": 8000,
         "push_interval_seconds": 5,
     },
@@ -120,6 +125,8 @@ def _apply_env_overrides(config: Dict[str, Any]) -> Dict[str, Any]:
         "GREENRAN_INFLUXDB_HOST": ("monitoring", "influxdb_host", str),
         "GREENRAN_INFLUXDB_PORT": ("monitoring", "influxdb_port", int),
         "GREENRAN_INFLUXDB_DB": ("monitoring", "influxdb_db", str),
+        "GREENRAN_INFLUXDB_USER": ("monitoring", "influxdb_user", str),
+        "GREENRAN_INFLUXDB_PASSWORD": ("monitoring", "influxdb_password", str),
         "GREENRAN_COLLECTOR_POLL_INTERVAL": ("collector", "poll_interval_seconds", float),
         # Simulation arms may include a fractional guard interval (for
         # example, 330.5 s = 30 s warm-up + 30 ten-second windows + 0.5 s).
@@ -160,3 +167,25 @@ def get_xapp_transport_mode(config: Dict[str, Any] | None = None) -> str:
     value = str((config or {}).get("xapps", {}).get("mode", "socket") or "socket").strip().lower()
     aliases = {"file": "file", "shadow": "file", "file/shadow": "file", "socket": "socket", "integration": "socket", "socket/integration": "socket"}
     return aliases.get(value, "socket")
+
+
+def get_influx_credentials(config: Dict[str, Any] | None = None) -> tuple[str, str]:
+    """Resolve InfluxDB credentials from env, falling back to the local
+    (gitignored) secrets.env so that ad-hoc runs keep working without
+    sourcing scripts/core_runtime.sh."""
+    cfg = config or {}
+    monitoring = cfg.get("monitoring", {})
+    user = os.environ.get("GREENRAN_INFLUXDB_USER") or str(monitoring.get("influxdb_user", "") or "")
+    password = os.environ.get("GREENRAN_INFLUXDB_PASSWORD") or str(monitoring.get("influxdb_password", "") or "")
+    if user and not password:
+        secrets_path = Path(__file__).resolve().parents[1] / "secrets.env"
+        if secrets_path.exists():
+            try:
+                for line in secrets_path.read_text(encoding="utf-8").splitlines():
+                    line = line.strip()
+                    if line.startswith("GREENRAN_INFLUXDB_PASSWORD="):
+                        password = line.split("=", 1)[1].strip()
+                        break
+            except OSError:
+                pass
+    return user, password

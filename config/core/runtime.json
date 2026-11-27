@@ -6,7 +6,9 @@
   },
   "orchestrator": {
     "interval_seconds": 5,
-    "synthetic_days": 0
+    "synthetic_days": 0,
+    "cmf_mode": "disabled",
+    "cmf_strategy": "priority_service"
   },
   "ml": {
     "enabled": false,
@@ -25,6 +27,7 @@
     "influxdb_host": "localhost",
     "influxdb_port": 8086,
     "influxdb_db": "influx",
+    "influxdb_user": "admin",
     "gui_port": 8000,
     "push_interval_seconds": 5
   },

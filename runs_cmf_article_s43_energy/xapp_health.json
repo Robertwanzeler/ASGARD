@@ -1,0 +1,39 @@
+{
+  "SLICER": {
+    "status": "FILE_ONLY",
+    "socket": "NOT_REQUIRED",
+    "socket_path": "/tmp/greenran_e2_1994778/slicer.sock",
+    "transport_mode": "file",
+    "socket_required": false,
+    "pid": null,
+    "last_cycle": 1796,
+    "total_restarts": 0,
+    "last_heartbeat": "2026-11-24T01:20:37.238251"
+  },
+  "ENERGY": {
+    "status": "FILE_ONLY",
+    "socket": "NOT_REQUIRED",
+    "socket_path": "/tmp/greenran_e2_1994778/energy_saver.sock",
+    "transport_mode": "file",
+    "socket_required": false,
+    "pid": null,
+    "last_cycle": 1796,
+    "total_restarts": 0,
+    "last_heartbeat": "2026-11-24T01:20:37.238256"
+  },
+  "VEHICLE": {
+    "status": "STOPPED",
+    "pid": null,
+    "last_cycle": 1796,
+    "total_restarts": 0,
+    "last_heartbeat": "2026-11-24T01:20:37.238259"
+  },
+  "TASAM_ACTUATOR": {
+    "status": "NOT_REQUIRED",
+    "pid": 1995131,
+    "control_plane": "legacy",
+    "required": false,
+    "last_cycle": 1796,
+    "last_heartbeat": "2026-11-24T01:20:37.238322"
+  }
+}

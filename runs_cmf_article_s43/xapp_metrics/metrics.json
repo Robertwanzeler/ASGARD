@@ -1,0 +1,140 @@
+{
+  "timestamp": 1795488129908,
+  "cells": {
+    "aggregated": {
+      "ues": {
+        "1": {
+          "latency_us": 1433.03,
+          "throughput_kbps": 25737.672440944883,
+          "packets": 254,
+          "type": "camera"
+        },
+        "2": {
+          "latency_us": 1541.3600000000001,
+          "throughput_kbps": 25737.023622047243,
+          "packets": 254,
+          "type": "camera"
+        },
+        "3": {
+          "latency_us": 1489.09,
+          "throughput_kbps": 25736.05039370079,
+          "packets": 254,
+          "type": "camera"
+        },
+        "4": {
+          "latency_us": 1306.97,
+          "throughput_kbps": 126.35023622047244,
+          "packets": 254,
+          "type": "sensor"
+        },
+        "5": {
+          "latency_us": 1321.1,
+          "throughput_kbps": 126.35023622047244,
+          "packets": 254,
+          "type": "sensor"
+        },
+        "6": {
+          "latency_us": 1347.7299999999998,
+          "throughput_kbps": 126.35023622047244,
+          "packets": 254,
+          "type": "sensor"
+        },
+        "7": {
+          "latency_us": 1438.6399999999999,
+          "throughput_kbps": 126.35023622047244,
+          "packets": 254,
+          "type": "sensor"
+        },
+        "8": {
+          "latency_us": 1450.98,
+          "throughput_kbps": 126.35023622047244,
+          "packets": 254,
+          "type": "sensor"
+        },
+        "9": {
+          "latency_us": 11397.4,
+          "throughput_kbps": 125.15590551181103,
+          "packets": 254,
+          "type": "sensor"
+        },
+        "10": {
+          "latency_us": 1600.82,
+          "throughput_kbps": 126.35023622047244,
+          "packets": 254,
+          "type": "sensor"
+        },
+        "11": {
+          "latency_us": 1486.38,
+          "throughput_kbps": 126.35023622047244,
+          "packets": 254,
+          "type": "sensor"
+        },
+        "12": {
+          "latency_us": 1425.51,
+          "throughput_kbps": 126.35023622047244,
+          "packets": 254,
+          "type": "sensor"
+        },
+        "13": {
+          "latency_us": 1409.28,
+          "throughput_kbps": 126.35023622047244,
+          "packets": 254,
+          "type": "sensor"
+        },
+        "14": {
+          "latency_us": 1357.33,
+          "throughput_kbps": 126.35023622047244,
+          "packets": 254,
+          "type": "sensor"
+        },
+        "15": {
+          "latency_us": 9760.400000000001,
+          "throughput_kbps": 125.8028346456693,
+          "packets": 254,
+          "type": "sensor"
+        },
+        "16": {
+          "latency_us": 6854.7,
+          "throughput_kbps": 1657.647244094488,
+          "packets": 254,
+          "type": "vehicle"
+        },
+        "17": {
+          "latency_us": 1183.51,
+          "throughput_kbps": 1659.4771653543307,
+          "packets": 254,
+          "type": "vehicle"
+        },
+        "18": {
+          "latency_us": 9447.5,
+          "throughput_kbps": 1656.340157480315,
+          "packets": 254,
+          "type": "vehicle"
+        },
+        "19": {
+          "latency_us": 1235.85,
+          "throughput_kbps": 1659.215748031496,
+          "packets": 254,
+          "type": "vehicle"
+        },
+        "20": {
+          "latency_us": 1244.28,
+          "throughput_kbps": 1659.215748031496,
+          "packets": 254,
+          "type": "vehicle"
+        }
+      },
+      "cell_average_latency_us": 2986.593,
+      "worst_latency_us": 11397.4,
+      "latency_p95_us": 11397.4,
+      "active_ues": 20,
+      "time_window_s": 25.4
+    }
+  },
+  "global_worst_latency_us": 11397.4,
+  "latency_p95_us": 11397.4,
+  "active_cameras": 3,
+  "critical_cameras": 0,
+  "active_sensors": 12,
+  "active_vehicles": 5
+}

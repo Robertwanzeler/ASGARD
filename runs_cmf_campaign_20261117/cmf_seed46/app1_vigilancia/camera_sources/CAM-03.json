@@ -1,0 +1,44 @@
+{
+  "generated_at": "2026-11-17T16:55:01.958525",
+  "camera_id": "CAM-03",
+  "location": "Corredor de Acesso",
+  "capture_resolution": "3840x2160",
+  "duration_s": 2.0,
+  "transport_profile": "4k_over_5g_fwa_simulated",
+  "scenario": {
+    "key": "routine_low_flow",
+    "label": "Rotina de baixo fluxo",
+    "cycle_index": 356,
+    "suspicious": false
+  },
+  "detector_outputs": {
+    "simulated_people": 1,
+    "motion_level": 0.18,
+    "crowd_density": 0.1,
+    "violence_probability": 0.08,
+    "fight_pose_score": 0.06,
+    "anomaly_score": 0.12,
+    "occlusion_score": 0.05
+  },
+  "pipeline_profile": {
+    "score_source": "simulated_multistage_video_inference",
+    "faces_anonymized": 1,
+    "requires_manual_review": false
+  },
+  "network_profile": {
+    "min_throughput_mbps": 34.8,
+    "avg_throughput_mbps": 36.4,
+    "max_latency_ms": 52.0,
+    "avg_latency_ms": 38.0,
+    "jitter_ms": 6.0,
+    "packet_loss_percent": 0.4,
+    "transport": "5g_fwa_uplink",
+    "sla_reference": {
+      "throughput_min_mbps": 25.0,
+      "throughput_guard_mbps": 30.0,
+      "latency_target_ms": 100.0,
+      "latency_guard_ms": 60.0,
+      "latency_block_ms": 80.0
+    }
+  }
+}

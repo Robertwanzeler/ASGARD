@@ -362,6 +362,9 @@ class LteUeRrc : public Object
                                                  uint16_t cellId,
                                                  uint16_t rnti,
                                                  uint16_t otherCid);
+    typedef void (*RadioLinkFailureTracedCallback)(uint64_t imsi,
+                                                   uint16_t cellId,
+                                                   double lastSinrValue);
 
     /**
      * TracedCallback signature for state transition events.
@@ -894,6 +897,7 @@ class LteUeRrc : public Object
      * establishment because of T300. Exporting IMSI, cell ID, and RNTI.
      */
     TracedCallback<uint64_t, uint16_t, uint16_t> m_connectionTimeoutTrace;
+    TracedCallback<uint64_t, uint16_t, double> m_radioLinkFailureTrace;
     /**
      * The `ConnectionReconfiguration` trace source. Fired upon RRC connection
      * reconfiguration. Exporting IMSI, cell ID, and RNTI.

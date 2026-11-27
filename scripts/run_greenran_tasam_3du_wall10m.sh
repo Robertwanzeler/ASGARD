@@ -5,23 +5,25 @@ set -euo pipefail
 # The ns-3 simTime is deliberately large: the wall supervisor, not ns-3 time,
 # owns the lifetime of this run.
 #
-# Runtime policy: ARMD defines the safety envelope and TA-SAM owns the RAN/IA
-# split. The rApp arbitrates their outputs. In assistant-only mode there is no
-# silent live-allocator/heuristic fallback; an invalid proposal invalidates
-# the run.
+# Runtime policy: ARMD provides the safety envelope and TA-SAM/ASGARD
+# optimizes within the cooperative rApp hierarchy. CMF is not in this path.
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 
 export GREENRAN_STATE_DIR="${GREENRAN_STATE_DIR:-$PROJECT_ROOT/runs/greenran_autonomous_priority_wall10m_20260810}"
 export GREENRAN_FIXED_SCENARIO_CONFIG="${GREENRAN_FIXED_SCENARIO_CONFIG:-$PROJECT_ROOT/config/greenran_fixed_scenario.json}"
+export GREENRAN_SOCKET_DIR="${GREENRAN_SOCKET_DIR:-/tmp/greenran_e2_${BASHPID}}"
 export GREENRAN_SIM_TIME="${GREENRAN_SIM_TIME:-100000}"
 export GREENRAN_WALL_TIME_LIMIT_SECONDS="${GREENRAN_WALL_TIME_LIMIT_SECONDS:-600}"
 export GREENRAN_WALL_KEEP_RIC="${GREENRAN_WALL_KEEP_RIC:-1}"
 export GREENRAN_CLEAN_SCOPE="${GREENRAN_CLEAN_SCOPE:-instance}"
 export GREENRAN_COLLECTION_EVENT_PROFILE="${GREENRAN_COLLECTION_EVENT_PROFILE:-none}"
-export GREENRAN_COLLECTION_DISABLE_APP_OVERRIDES="${GREENRAN_COLLECTION_DISABLE_APP_OVERRIDES:-1}"
+# Desligamos override de override de app para permitir comparacao com baseline (PDCP real)
+export GREENRAN_COLLECTION_DISABLE_APP_OVERRIDES="${GREENRAN_COLLECTION_DISABLE_APP_OVERRIDES:-0}"
+export GREENRAN_NS3_ENABLE_ENERGY_CSV="${GREENRAN_NS3_ENABLE_ENERGY_CSV:-0}"
+export GREENRAN_NS3_ENABLE_TRACES="${GREENRAN_NS3_ENABLE_TRACES:-1}"
 export GREENRAN_RAN_PRESSURE_PROFILE="${GREENRAN_RAN_PRESSURE_PROFILE:-greenran_autonomous_priority_wall10m_v1}"
-export GREENRAN_RAN_PRESSURE_TIME_SOURCE="wall"
+export GREENRAN_RAN_PRESSURE_TIME_SOURCE="${GREENRAN_RAN_PRESSURE_TIME_SOURCE:-wall}"
 export GREENRAN_REAL_ONLY="1"
 export GREENRAN_REQUIRE_REAL_PDCP="1"
 export GREENRAN_START_RIC="${GREENRAN_START_RIC:-0}"
@@ -42,7 +44,8 @@ export GREENRAN_NS3_E2DU_ENABLED="${GREENRAN_NS3_E2DU_ENABLED:-true}"
 export GREENRAN_NS3_E2CUUP_ENABLED="${GREENRAN_NS3_E2CUUP_ENABLED:-false}"
 export GREENRAN_NS3_E2CUCP_ENABLED="${GREENRAN_NS3_E2CUCP_ENABLED:-false}"
 export GREENRAN_NS3_ENABLE_TRACES="${GREENRAN_NS3_ENABLE_TRACES:-1}"
-export GREENRAN_TASAM_ADVISOR_ENABLED="${GREENRAN_TASAM_ADVISOR_ENABLED:-1}"
+export GREENRAN_ARMD_MODE="${GREENRAN_ARMD_MODE:-assist}"
+export GREENRAN_TASAM_ADVISOR_ENABLED="1"
 export GREENRAN_TASAM_ADVISOR_MODE="${GREENRAN_TASAM_ADVISOR_MODE:-assistant_only_control}"
 export GREENRAN_CONTROL_TRIAL_ENABLED="${GREENRAN_CONTROL_TRIAL_ENABLED:-1}"
 export GREENRAN_CONTROL_TRIAL_FRACTION="${GREENRAN_CONTROL_TRIAL_FRACTION:-1.0}"
@@ -107,6 +110,7 @@ echo "[wall10m] acompanhamento: GREENRAN_STATE_DIR='$GREENRAN_STATE_DIR' python3
 
 wall_status=0
 if [[ "${GREENRAN_NS3_SINGLE_RUN:-0}" == "1" ]]; then
+  ns3_single_run_failed=0
   # Fidelity/benchmark arms represent one finite ns-3 execution.  The
   # historical wall wrapper waits for a fixed wall-clock budget, but a
   # cleanly finished single-run supervisor removes ns3_supervisor.pid.  Stop
@@ -114,19 +118,25 @@ if [[ "${GREENRAN_NS3_SINGLE_RUN:-0}" == "1" ]]; then
   # traces and performance evidence instead of waiting for the full budget.
   while kill -0 "$wall_pid" 2>/dev/null; do
     if [[ ! -f "$GREENRAN_STATE_DIR/ns3_supervisor.pid" ]]; then
-      echo "[wall10m] ns-3 single-run concluído; encerrando supervisor de wall-clock"
-      kill -TERM "$wall_pid" 2>/dev/null || true
+      echo "[wall10m] ns-3 single-run concluído; solicitando shutdown cooperativo"
+      printf '{"reason":"ns3_single_run_completed"}\n' \
+        > "$GREENRAN_STATE_DIR/decision_target_stop.json"
       break
     fi
     supervisor_pid="$(cat "$GREENRAN_STATE_DIR/ns3_supervisor.pid" 2>/dev/null || true)"
     if [[ -z "$supervisor_pid" ]] || ! kill -0 "$supervisor_pid" 2>/dev/null; then
-      echo "[wall10m] supervisor ns-3 não está ativo após single-run; encerrando wall-clock"
-      kill -TERM "$wall_pid" 2>/dev/null || true
+      echo "[wall10m] supervisor ns-3 não está ativo; solicitando shutdown cooperativo"
+      ns3_single_run_failed=1
+      printf '{"reason":"ns3_supervisor_unavailable"}\n' \
+        > "$GREENRAN_STATE_DIR/decision_target_stop.json"
       break
     fi
     sleep 1
   done
   wait "$wall_pid" || wall_status=$?
+  if [[ "$ns3_single_run_failed" == "1" && "$wall_status" == "0" ]]; then
+    wall_status=1
+  fi
 else
   wait "$wall_pid" || wall_status=$?
 fi

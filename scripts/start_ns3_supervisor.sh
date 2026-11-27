@@ -3,7 +3,7 @@ set -euo pipefail
 
 PROJECT_ROOT="${GREENRAN_PROJECT_DIR:-/home/robert/orange_nuclear}"
 STATE_DIR="${GREENRAN_STATE_DIR:-$PROJECT_ROOT/runs/tasam_article_ns3_collection}"
-NS3_BIN="${GREENRAN_NS3_BIN:-$PROJECT_ROOT/ns-O-RAN-flexric/mmwave-LENA-oran/build/scratch/ns3.42-Energy_saving_with_cell_utilization_scenario-default}"
+NS3_BIN="${GREENRAN_NS3_BIN:-$PROJECT_ROOT/ns-O-RAN-flexric/mmwave-LENA-oran/build-v9-optimized/scratch/ns3.42-Energy_saving_with_cell_utilization_scenario-optimized}"
 NS3_CWD="${GREENRAN_NS3_CWD:-$PROJECT_ROOT/ns-O-RAN-flexric/mmwave-LENA-oran}"
 NS3_LOG="${GREENRAN_NS3_LOG:-$STATE_DIR/ns3.log}"
 PID_FILE="$STATE_DIR/ns3.pid"
@@ -74,6 +74,23 @@ fi
 mkdir -p "$STATE_DIR" "$NS3_ENERGY_OUTPUT_DIR"
 cd "$NS3_CWD"
 
+copy_native_evidence_to_trace_dir() {
+  # The scenario writes bearer evidence under energyOutputDir, while the
+  # metrics collector consumes the shared trace directory.  Keep both views
+  # aligned after each ns-3 run so PDCP/RLC evidence is not silently missed.
+  local name
+  for name in \
+    DlPdcpStats.txt UlPdcpStats.txt DlRlcStats.txt UlRlcStats.txt \
+    VehiclePdcpPduTrace.csv VehicleLinkTrace.csv VehicleCellSinrTrace.csv \
+    UeCrossCellInterferenceTrace.csv UeServingCellReceptionTrace.csv \
+    EnbSchedCellLoadSummary.csv ArticleKpiRlfTrace.csv \
+    ArticleKpiRrcRejectTrace.csv ArticleKpiHandoverTrace.csv; do
+    if [[ -f "$NS3_ENERGY_OUTPUT_DIR/$name" ]]; then
+      cp -f "$NS3_ENERGY_OUTPUT_DIR/$name" "$NS3_CWD/$name"
+    fi
+  done
+}
+
 if [[ ! -x "$NS3_BIN" ]]; then
   echo "ERRO: binario ns-3 nao executavel: $NS3_BIN" >&2
   exit 1
@@ -107,7 +124,17 @@ while true; do
     "$NS3_CWD/UlE2RlcStatsLte.txt" \
     "$NS3_CWD/VehiclePdcpPduTrace.csv" \
     "$NS3_CWD/VehicleLinkTrace.csv" \
-    "$NS3_CWD/VehicleCellSinrTrace.csv"
+    "$NS3_CWD/VehicleCellSinrTrace.csv" \
+    "$NS3_CWD/UeCrossCellInterferenceTrace.csv" \
+    "$NS3_CWD/EnbSchedCellLoadSummary.csv" \
+    "$NS3_CWD/ArticleKpiRlfTrace.csv" \
+    "$NS3_CWD/ArticleKpiRrcRejectTrace.csv" \
+    "$NS3_CWD/ArticleKpiHandoverTrace.csv"
+  rm -f \
+    "$NS3_ENERGY_OUTPUT_DIR/EnbSchedCellLoadSummary.csv" \
+    "$NS3_ENERGY_OUTPUT_DIR/ArticleKpiRlfTrace.csv" \
+    "$NS3_ENERGY_OUTPUT_DIR/ArticleKpiRrcRejectTrace.csv" \
+    "$NS3_ENERGY_OUTPUT_DIR/ArticleKpiHandoverTrace.csv"
   GREENRAN_NS3_ENERGY_OUTPUT_DIR="$NS3_ENERGY_OUTPUT_DIR" \
   "$NS3_BIN" \
     --e2TermIp=127.0.0.1 \
@@ -134,7 +161,6 @@ while true; do
     --vehiclePacketIntervalUs="$NS3_VEHICLE_PACKET_INTERVAL_US" \
     --bearerStatsEpochMs="$NS3_BEARER_STATS_EPOCH_MS" \
     --enableTracesAfterAttach="$NS3_ENABLE_TRACES_AFTER_ATTACH" \
-    --nativeMinimalTraces="$NS3_NATIVE_MINIMAL_TRACES" \
     --nativeAggregatedEvidence="$NS3_NATIVE_AGGREGATED_EVIDENCE" \
     --nativeEvidencePeriodMs="$NS3_NATIVE_EVIDENCE_PERIOD_MS" \
     --useMcUeDevices="$NS3_USE_MC_UE_DEVICES" \
@@ -152,6 +178,7 @@ while true; do
   echo "$child_pid" > "$PID_FILE"
   wait "$child_pid" || exit_code=$?
   exit_code="${exit_code:-0}"
+  copy_native_evidence_to_trace_dir
   printf '[NS3_SUPERVISOR] ns3 exited code %s at %s; restarting in %ss
 ' "$exit_code" "$(date --iso-8601=seconds)" "$RESTART_DELAY" >> "$NS3_LOG"
   if [[ "$SINGLE_RUN" == "1" && "$exit_code" == "0" ]]; then

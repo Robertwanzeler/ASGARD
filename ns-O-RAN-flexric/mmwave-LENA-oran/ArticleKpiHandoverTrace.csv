@@ -1,0 +1,4 @@
+TimeSeconds,Imsi,SourceCellId,TargetCellId,Rnti
+0.427268,6,2,4,1
+0.656268,5,2,3,2
+0.815268,8,2,4,2

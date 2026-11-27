@@ -200,7 +200,20 @@ class ExtendedMetricsCollector:
         if self.packet_loss_history:
             return sum(self.packet_loss_history) / len(self.packet_loss_history)
         return packet_loss
-    
+
+    def _apply_modeled_packet_loss(self, result):
+        """Preenche perda por UE com a taxa global modelada quando não há
+        evidência real de PDCP (tx/rx). Valores reais são preservados e o
+        fallback é marcado explicitamente como 'modeled'."""
+        modeled_percent = float(
+            (result.get('global_metrics') or {}).get('global_packet_loss_rate', 0.0) or 0.0
+        ) * 100.0
+        modeled_percent = max(0.0, min(modeled_percent, 100.0))
+        for ue_data in (result.get('ue_metrics') or {}).values():
+            if ue_data.get('packet_loss_percent') is None:
+                ue_data['packet_loss_percent'] = round(modeled_percent, 4)
+                ue_data['pdcp_loss_source'] = 'modeled'
+
     def _signal_handler(self, signum, frame):
         self.running = False
 
@@ -262,10 +275,16 @@ class ExtendedMetricsCollector:
             raise KeyError(f"unknown trace kind: {trace_kind}")
 
         fallback = self.input_dir / candidates[0]
-        for filename in candidates:
-            candidate = self.input_dir / filename
-            if candidate.exists() and candidate.stat().st_size > 0:
-                return candidate
+        search_dirs = [self.input_dir]
+        energy_dir = self.input_dir.parent / "ns3_energy"
+        if energy_dir != self.input_dir:
+            search_dirs.append(energy_dir)
+
+        for directory in search_dirs:
+            for filename in candidates:
+                candidate = directory / filename
+                if candidate.exists() and candidate.stat().st_size > 0:
+                    return candidate
         return fallback
 
     def _refresh_device_role_map(self):
@@ -2912,6 +2931,7 @@ class ExtendedMetricsCollector:
                         time.sleep(self.poll_interval)
                         continue
                     
+                    self._apply_modeled_packet_loss(extended)
                     self.write_metrics(extended, self.extended_output_file)
                     self.export_device_roles_snapshot(extended)
                     self.export_app2_metrics(extended)

@@ -861,6 +861,26 @@ class DataLake:
             CREATE INDEX IF NOT EXISTS idx_ue_imsi 
             ON ue_metrics(imsi)
         """)
+        # A collector can revisit the same native end-time faster than ns-3
+        # advances.  This ledger makes each simulated UE window immutable
+        # without rewriting historical rows in an existing campaign database.
+        cursor.execute("""
+            CREATE TABLE IF NOT EXISTS ue_metric_ingestion_receipts (
+                sim_time_s REAL PRIMARY KEY,
+                payload_sha256 TEXT NOT NULL,
+                ue_count INTEGER NOT NULL,
+                committed_at INTEGER NOT NULL
+            )
+        """)
+        cursor.execute("""
+            CREATE TABLE IF NOT EXISTS ue_metric_ingestion_conflicts (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                sim_time_s REAL NOT NULL,
+                existing_payload_sha256 TEXT NOT NULL,
+                incoming_payload_sha256 TEXT NOT NULL,
+                observed_at INTEGER NOT NULL
+            )
+        """)
         
         # Tabela de comandos de energia (novo)
         cursor.execute("""
@@ -2034,6 +2054,23 @@ class DataLake:
         effective_policy_algorithm = str(decision.get('effective_policy_algorithm', '') or '')
         effective_policy_source = str(decision.get('effective_policy_source', '') or '')
         control_trial_reason = str(decision.get('control_trial_reason', '') or '')
+        # Campos CMF (Adamczyk & Kliks 2023) são opcionais e, para manter o
+        # contrato histórico do Data Lake, só gravam coluna quando a decisão
+        # carrega dados de CMF (modo shadow/standalone ativo).
+        cmf_result_raw = decision.get('rapp_cmf_result_json', '')
+        if isinstance(cmf_result_raw, dict):
+            cmf_result_json = json.dumps(cmf_result_raw, ensure_ascii=False, sort_keys=True)
+        else:
+            cmf_result_json = str(cmf_result_raw or '')
+        cmf_mode = str(decision.get('cmf_mode', '') or '')
+        cmf_strategy = str(decision.get('cmf_strategy', '') or '')
+        cmf_classification = str(decision.get('cmf_classification', '') or '')
+        cmf_classification_source = str(decision.get('cmf_classification_source', '') or '')
+        cmf_verdict = str(decision.get('cmf_verdict', '') or '')
+        cmf_has_fields = bool(
+            cmf_result_json or cmf_mode or cmf_strategy or cmf_classification
+            or cmf_classification_source or cmf_verdict
+        )
 
         # DEBUG: Log dos dados de ML que chegam
         if ml_decision:
@@ -2156,6 +2193,35 @@ class DataLake:
                 effective_policy_source, control_trial_reason,
             ]
             placeholders = ', '.join('?' for _ in columns)
+            if cmf_has_fields:
+                # Migração on-demand das colunas CMF (contrato histórico:
+                # DB de braço sem CMF não materializa essas colunas).
+                existing_cmf = {
+                    row[1]
+                    for row in cursor.execute(
+                        "PRAGMA table_info(decisions_history)"
+                    ).fetchall()
+                }
+                cmf_columns_def = (
+                    ("rapp_cmf_result_json", "TEXT"),
+                    ("cmf_mode", "TEXT"),
+                    ("cmf_strategy", "TEXT"),
+                    ("cmf_classification", "TEXT"),
+                    ("cmf_classification_source", "TEXT"),
+                    ("cmf_verdict", "TEXT"),
+                )
+                for column_name, column_def in cmf_columns_def:
+                    if column_name not in existing_cmf:
+                        cursor.execute(
+                            f"ALTER TABLE decisions_history "
+                            f"ADD COLUMN {column_name} {column_def}"
+                        )
+                columns = columns + [item[0] for item in cmf_columns_def]
+                values = values + [
+                    cmf_result_json, cmf_mode, cmf_strategy, cmf_classification,
+                    cmf_classification_source, cmf_verdict,
+                ]
+                placeholders = ', '.join('?' for _ in columns)
             cursor.execute(
                 f"INSERT OR REPLACE INTO decisions_history ({', '.join(columns)}) VALUES ({placeholders})",
                 values,
@@ -3387,7 +3453,46 @@ class DataLake:
             return
         
         try:
+            resolved_sim_time = float(sim_time_s)
+            canonical_rows = []
+            seen_imsis = set()
+            for ue in ue_metrics_list:
+                imsi = int(ue.get('imsi'))
+                if imsi in seen_imsis:
+                    raise ValueError(f"duplicate IMSI {imsi} in one UE metrics receipt")
+                seen_imsis.add(imsi)
+                canonical_rows.append({key: ue.get(key) for key in sorted(ue)})
+            canonical_rows.sort(key=lambda row: int(row['imsi']))
+            payload_sha256 = hashlib.sha256(
+                json.dumps(canonical_rows, sort_keys=True, separators=(',', ':'), default=str).encode('utf-8')
+            ).hexdigest()
             cursor = self.conn.cursor()
+            cursor.execute("BEGIN IMMEDIATE")
+            # A zero/negative simulation time is the collector's live fallback
+            # marker, not an immutable simulation window.  Its rolling trace
+            # payload is expected to change between snapshots, so deduplicating
+            # it as a receipt would terminate the rApp on the second cycle.
+            immutable_window = resolved_sim_time > 0.0
+            receipt = None
+            if immutable_window:
+                receipt = cursor.execute(
+                    "SELECT payload_sha256 FROM ue_metric_ingestion_receipts WHERE sim_time_s=?",
+                    (resolved_sim_time,),
+                ).fetchone()
+            if receipt is not None:
+                if receipt[0] == payload_sha256:
+                    self.conn.rollback()
+                    return False
+                cursor.execute(
+                    "INSERT INTO ue_metric_ingestion_conflicts "
+                    "(sim_time_s, existing_payload_sha256, incoming_payload_sha256, observed_at) "
+                    "VALUES (?, ?, ?, ?)",
+                    (resolved_sim_time, receipt[0], payload_sha256, int(timestamp)),
+                )
+                self.conn.commit()
+                raise ValueError(
+                    f"conflicting UE metric receipt for immutable simulated window {resolved_sim_time}"
+                )
             for ue in ue_metrics_list:
                 cursor.execute("""
                     INSERT INTO ue_metrics 
@@ -3428,9 +3533,19 @@ class DataLake:
                       ue.get('pdcp_provenance', ''),
                       ue.get('offered_load_kbps', ue.get('tx_throughput_kbps', 0)),
                       ue.get('backlog_bytes', 0)))
+            if immutable_window:
+                cursor.execute(
+                    "INSERT INTO ue_metric_ingestion_receipts "
+                    "(sim_time_s, payload_sha256, ue_count, committed_at) VALUES (?, ?, ?, ?)",
+                    (resolved_sim_time, payload_sha256, len(canonical_rows), int(timestamp)),
+                )
             self.conn.commit()
+            return True
         except Exception as e:
+            if self.conn.in_transaction:
+                self.conn.rollback()
             print(f"[DataLake] ERRO ao registrar métricas de UE: {e}")
+            raise
     
     def record_energy_command(
         self,
@@ -5540,7 +5655,13 @@ class DataLake:
                 continue
         
         if ue_list:
-            self.record_ue_metrics(timestamp, ue_list, sim_time_s=sim_range.get('end', 0))
+            # This path is fed by the live collector.  Each ns-3 cycle may
+            # restart its local clock at the same end time (for example 10 s),
+            # while the wall-clock timestamp is a new observation.  Preserve
+            # the original simulated time in each UE row, but disable the
+            # immutable-window receipt ledger here so a later live cycle is
+            # not rejected as a historical conflict.
+            self.record_ue_metrics(timestamp, ue_list, sim_time_s=0.0)
         return metric_id
     
     def get_hourly_stats(self, hours_back=24):

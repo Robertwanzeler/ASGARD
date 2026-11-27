@@ -2164,6 +2164,7 @@ MmWaveHelper::InstallSingleEnbDevice(Ptr<Node> n)
 
         ccEnb->GetPhy()->SetComponentCarrierId(it->first);
         ccEnb->GetMac()->SetComponentCarrierId(it->first);
+        ccEnb->GetMac()->SetCellId(ccEnb->GetCellId());
         // FFR SAP
         /* not used in mmwave
   it->second->GetFfMacScheduler ()->SetLteFfrSapProvider (it->second->GetFfrAlgorithm

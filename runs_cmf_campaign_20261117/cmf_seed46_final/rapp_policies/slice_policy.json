@@ -1,0 +1,40 @@
+{
+  "policy_type": "slice_priority",
+  "interface": "A1",
+  "timestamp": 1794949668,
+  "valid_until": 1794949968,
+  "source": "rApp-ResourceOptimizer",
+  "status": "BALANCED",
+  "policy_id": "slice_1794949668651",
+  "ack_required": true,
+  "waiting_ack": true,
+  "slicer_state": "UNKNOWN",
+  "slice_priority": {
+    "camera_slice": 1,
+    "ue_slice": 1
+  },
+  "prb_reserve": {
+    "camera_slice": 50,
+    "ue_slice": 50
+  },
+  "recommendations": {
+    "prioritize_cameras": false,
+    "reserve_prb": true,
+    "enforce_sla": false,
+    "armd_verified": true,
+    "armd_attention_domain": "app1"
+  },
+  "armd": {
+    "enabled": true,
+    "mode": "assist",
+    "scenario": "app1_throughput",
+    "domain": "app1",
+    "source": "protocol",
+    "confidence": 1.0,
+    "override_applied": false,
+    "reason": "throughput por c\u00e2mera 24.1Mbps < 25Mbps"
+  },
+  "camera_demand": {
+    "active": 2
+  }
+}

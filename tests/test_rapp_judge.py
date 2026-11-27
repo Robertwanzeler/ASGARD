@@ -1,6 +1,7 @@
 import sys
 import sqlite3
 import tempfile
+import json
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
@@ -56,6 +57,42 @@ def test_tasam_owns_noncritical_state_and_resources():
     assert result["tasam_precedence_applied"] is False
     assert result["safety_override"] is False
     assert result["resource_winner"] == "ta_sam"
+
+
+def test_cmf_can_cooperate_with_advisory_armd_without_changing_default_contract():
+    armd = _proposal(
+        "armd",
+        "CONDITIONAL",
+        armd_safety_level="ADVISORY",
+        resource_allocation={
+            "usable_budget": 1.0,
+            "floor_total_ran": 0.5,
+            "floor_total_ai": 0.1,
+        },
+    )
+    tasam = _proposal(
+        "ta_sam",
+        "ALLOWED",
+        resource_allocation={
+            "usable_budget": 1.0,
+            "r_ran": 0.3,
+            "r_ai": 0.3,
+        },
+    )
+    judge = RAppJudge({"enabled": True, "production": True})
+
+    unchanged = judge.decide({}, armd, tasam)
+    mitigated = judge.decide(
+        {},
+        armd,
+        tasam,
+        composition_mode="cooperative_hierarchy",
+        include_advisory_armd=True,
+    )
+
+    assert unchanged["selected_advocate"] == "ta_sam"
+    assert mitigated["selected_advocate"] == "joint"
+    assert mitigated["selected_proposal"]["resource_allocation"]["r_ran"] >= 0.5
 
 
 def test_explicit_score_can_select_tasam_without_rapp_intervention():
@@ -593,7 +630,7 @@ def test_delayed_feedback_is_persisted_in_datalake():
         assert row == ("ALLOWED", -0.5, 1.0, 1.0, 0.0, 0, "ALLOWED", "ALLOWED", "rede normal")
 
 
-def test_datalake_persists_exact_decision_id_and_stage_alignment():
+def test_datalake_persists_decision_without_cmf_fields():
     with tempfile.TemporaryDirectory() as tmp:
         lake = DataLake(f"{tmp}/rapp.db")
         decision = {
@@ -604,6 +641,13 @@ def test_datalake_persists_exact_decision_id_and_stage_alignment():
         }
         decision_id = lake.record_decision(decision)
         assert decision_id is not None
+        columns = {
+            row[1]
+            for row in sqlite3.connect(f"{tmp}/rapp.db").execute(
+                "PRAGMA table_info(decisions_history)"
+            )
+        }
+        assert "rapp_cmf_result_json" not in columns
         decision["decision_id"] = decision_id
         lake.record_judge_outcome(
             decision,

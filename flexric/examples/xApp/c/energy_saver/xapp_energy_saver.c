@@ -34,6 +34,7 @@
 #include "../../../../src/xApp/e42_xapp_api.h"
 #include "../../../../src/sm/rc_sm/ie/ir/ran_param_struct.h"
 #include "../../../../src/sm/rc_sm/ie/ir/ran_param_list.h"
+#include "../../../../src/sm/rc_sm/ie/ir/ran_parameter_value.h"
 #include "../../../../src/sm/rc_sm/rc_sm_id.h"
 #include "../../../../src/util/time_now_us.h"
 #include "../../../../src/util/alg_ds/ds/lock_guard/lock_guard.h"
@@ -203,6 +204,7 @@ typedef struct {
     int ru_count;
     int mmwave_count;
     uint64_t timestamp;
+    uint64_t timestamp_ns;     // Resolução de nanossegundos (transaction hint)
     int ttl_seconds;
     char reason[256];
     bool valid;
@@ -286,6 +288,15 @@ static energy_command_t parse_command_buffer(const char* buffer)
         char* colon = strchr(ptr, ':');
         if (colon) {
             cmd.timestamp = strtoull(colon + 1, NULL, 10);
+        }
+    }
+    
+    // timestamp_ns (usado como hint do transactionId E2SM-RC)
+    ptr = strstr(buffer, "\"timestamp_ns\"");
+    if (ptr) {
+        char* colon = strchr(ptr, ':');
+        if (colon) {
+            cmd.timestamp_ns = strtoull(colon + 1, NULL, 10);
         }
     }
     
@@ -386,9 +397,299 @@ static energy_command_t recv_command_from_socket(int sockfd)
 
 
 /*******************************************************************************
+ * E2SM-RC — CONTROLE REAL DE POTÊNCIA (CMF fix 2026-11-18)
+ *
+ * Portado de tasam_actuator/xapp_tasam_actuator.c, a referência validada
+ * para o protocolo que o mmwave-enb-net-device.cc espera:
+ *   style 300 (Energy_state), action 2 (SET_POWER)
+ *   RAN parameters: 7=TARGET_CELL_ID, 8=POWER_PERCENT,
+ *                   4=TRANSACTION_ID, 6=TTL_MS
+ *   proc_id = NULL (o encoder de CallProcessID deste build não é usado;
+ *                   a transação viaja nos próprios RAN parameters)
+ ******************************************************************************/
+#define RC_STYLE_ENERGY         300     // RicControlMessage::Energy_state
+#define RC_ACTION_SET_POWER     2       // SET_POWER
+#define MANAGED_CELL_FIRST      2
+#define MANAGED_CELL_LAST       4
+#define RC_MIN_POWER_PERCENT    25
+#define RC_MAX_POWER_PERCENT    100
+#define RC_MIN_TTL_MS           100
+#define RC_MAX_TTL_MS           60000
+
+enum {
+    RAN_PARAM_TRANSACTION_ID = 4,
+    RAN_PARAM_TTL_MS         = 6,
+    RAN_PARAM_TARGET_CELL_ID = 7,
+    RAN_PARAM_POWER_PERCENT  = 8
+};
+
+/* logical cell_id -> ns3_node_id, lido do E2NodeManifest.json */
+static uint32_t g_native_node_id_by_cell[MANAGED_CELL_LAST + 1] = {0};
+static bool g_manifest_loaded = false;
+
+/* Garante transactionId positivo, único e estritamente crescente. */
+static uint64_t g_last_energy_transaction = 0;
+
+static bool parse_e2_node_manifest(const char* buffer)
+{
+    if (buffer == NULL) return false;
+    if (strstr(buffer, "greenran.ns3.e2_node_manifest.v1") == NULL) return false;
+
+    bool found = false;
+    for (int cell = MANAGED_CELL_FIRST; cell <= MANAGED_CELL_LAST; ++cell) {
+        char cell_key[32];
+        snprintf(cell_key, sizeof(cell_key), "\"cell_id\":%d", cell);
+
+        const char* cell_entry = strstr(buffer, cell_key);
+        if (cell_entry == NULL) continue;
+
+        const char* node_key = strstr(cell_entry, "\"ns3_node_id\"");
+        if (node_key == NULL) continue;
+
+        const char* colon = strchr(node_key, ':');
+        if (colon == NULL) continue;
+
+        unsigned long node_id = strtoul(colon + 1, NULL, 10);
+        if (node_id == 0 || node_id > UINT32_MAX) continue;
+
+        g_native_node_id_by_cell[cell] = (uint32_t)node_id;
+        found = true;
+    }
+    return found;
+}
+
+static bool load_e2_node_manifest(void)
+{
+    if (g_manifest_loaded) return true;
+
+    const char* candidates[4] = {0};
+    char energy_dir_path[512] = {0};
+    char state_energy_path[512] = {0};
+    char state_ns3_path[512] = {0};
+    size_t count = 0;
+
+    const char* explicit_path = getenv("GREENRAN_E2_NODE_MANIFEST");
+    if (explicit_path && explicit_path[0]) {
+        candidates[count++] = explicit_path;
+    }
+    const char* energy_dir = getenv("GREENRAN_NS3_ENERGY_OUTPUT_DIR");
+    if (energy_dir && energy_dir[0] && count < 4) {
+        snprintf(energy_dir_path, sizeof(energy_dir_path),
+                 "%s/E2NodeManifest.json", energy_dir);
+        candidates[count++] = energy_dir_path;
+    }
+    const char* state_dir = getenv("GREENRAN_STATE_DIR");
+    if (state_dir && state_dir[0]) {
+        if (count < 4) {
+            snprintf(state_energy_path, sizeof(state_energy_path),
+                     "%s/energy/E2NodeManifest.json", state_dir);
+            candidates[count++] = state_energy_path;
+        }
+        if (count < 4) {
+            snprintf(state_ns3_path, sizeof(state_ns3_path),
+                     "%s/ns3_energy/E2NodeManifest.json", state_dir);
+            candidates[count++] = state_ns3_path;
+        }
+    }
+
+    char buffer[16384];
+    for (size_t i = 0; i < count; ++i) {
+        FILE* file = fopen(candidates[i], "r");
+        if (file == NULL) continue;
+        size_t used = fread(buffer, 1, sizeof(buffer) - 1, file);
+        fclose(file);
+        buffer[used] = '\0';
+        if (parse_e2_node_manifest(buffer)) {
+            printf("[XAPP-ENERGY][E2] Manifest carregado de %s (cell2->%u, cell3->%u, cell4->%u)\n",
+                   candidates[i],
+                   g_native_node_id_by_cell[2],
+                   g_native_node_id_by_cell[3],
+                   g_native_node_id_by_cell[4]);
+            g_manifest_loaded = true;
+            return true;
+        }
+    }
+
+    printf("[XAPP-ENERGY][E2] AVISO: E2NodeManifest.json não encontrado; "
+           "usando mapeamento por nb_id\n");
+    return false;
+}
+
+static int64_t logical_cell_from_node(const global_e2_node_id_t* node)
+{
+    if (node == NULL) return -1;
+    uint32_t raw = node->nb_id.nb_id;
+
+    for (int cell = MANAGED_CELL_FIRST; cell <= MANAGED_CELL_LAST; ++cell) {
+        uint32_t manifest_id = g_native_node_id_by_cell[cell];
+        if (manifest_id != 0 &&
+            (raw == manifest_id || ((raw >> 24) & 0xffU) == manifest_id)) {
+            return (int64_t)cell;
+        }
+    }
+    // FlexRIC codifica o dígito lógico da célula como byte ASCII em nb_id.
+    uint32_t high_byte = (raw >> 24) & 0xffU;
+    if (high_byte >= (uint32_t)'2' && high_byte <= (uint32_t)'4') {
+        return (int64_t)(high_byte - (uint32_t)'0');
+    }
+    if (raw >= MANAGED_CELL_FIRST && raw <= MANAGED_CELL_LAST) {
+        return (int64_t)raw;
+    }
+    return -1;
+}
+
+static uint64_t next_energy_transaction(uint64_t preferred)
+{
+    uint64_t candidate = preferred;
+    if (candidate == 0) {
+        struct timespec ts;
+        if (clock_gettime(CLOCK_REALTIME, &ts) == 0) {
+            candidate = (uint64_t)ts.tv_sec * 1000000000ull + (uint64_t)ts.tv_nsec;
+        }
+    }
+    if (candidate <= g_last_energy_transaction) {
+        candidate = g_last_energy_transaction + 1;
+    }
+    g_last_energy_transaction = candidate;
+    return candidate;
+}
+
+static ue_id_e2sm_t make_ue_id(uint64_t imsi)
+{
+    ue_id_e2sm_t ue = {0};
+    ue.type = GNB_UE_ID_E2SM;
+    ue.gnb.ran_ue_id = calloc(1, sizeof(uint64_t));
+    if (ue.gnb.ran_ue_id != NULL) {
+        *ue.gnb.ran_ue_id = imsi;
+    }
+    return ue;
+}
+
+static e2sm_rc_ctrl_hdr_t make_rc_header(uint64_t imsi, uint32_t style, uint16_t action)
+{
+    e2sm_rc_ctrl_hdr_t header = {0};
+    header.format = FORMAT_1_E2SM_RC_CTRL_HDR;
+    ue_id_e2sm_t ue = make_ue_id(imsi);
+    header.frmt_1.ue_id = cp_ue_id_e2sm(&ue);
+    free_ue_id_e2sm(&ue);
+    header.frmt_1.ric_style_type = style;
+    header.frmt_1.ctrl_act_id = action;
+    return header;
+}
+
+static e2sm_rc_ctrl_msg_t make_rc_integer_message(const uint32_t* ids,
+                                                  const int64_t* values,
+                                                  size_t count)
+{
+    e2sm_rc_ctrl_msg_t message = {0};
+    message.format = FORMAT_1_E2SM_RC_CTRL_MSG;
+    message.frmt_1.sz_ran_param = count;
+    message.frmt_1.ran_param = calloc(count, sizeof(seq_ran_param_t));
+    if (message.frmt_1.ran_param == NULL) {
+        message.frmt_1.sz_ran_param = 0;
+        return message;
+    }
+
+    for (size_t i = 0; i < count; ++i) {
+        seq_ran_param_t* parameter = &message.frmt_1.ran_param[i];
+        parameter->ran_param_id = ids[i];
+        parameter->ran_param_val.type = ELEMENT_KEY_FLAG_FALSE_RAN_PARAMETER_VAL_TYPE;
+        parameter->ran_param_val.flag_false = calloc(1, sizeof(ran_parameter_value_t));
+        if (parameter->ran_param_val.flag_false == NULL) continue;
+        parameter->ran_param_val.flag_false->type = INTEGER_RAN_PARAMETER_VALUE;
+        parameter->ran_param_val.flag_false->int_ran = values[i];
+    }
+    return message;
+}
+
+/* Envia um RIC_controlRequest SET_POWER para um E2 node. */
+static bool send_power_control(global_e2_node_id_t* node,
+                               int64_t cell_id,
+                               int power_percent,
+                               uint64_t transaction,
+                               int ttl_ms)
+{
+    rc_ctrl_req_data_t control = {0};
+    control.hdr = make_rc_header(1, RC_STYLE_ENERGY, RC_ACTION_SET_POWER);
+
+    uint32_t ids[4] = {
+        RAN_PARAM_TARGET_CELL_ID,
+        RAN_PARAM_POWER_PERCENT,
+        RAN_PARAM_TRANSACTION_ID,
+        RAN_PARAM_TTL_MS
+    };
+    int64_t values[4] = {
+        cell_id,
+        (int64_t)power_percent,
+        (int64_t)transaction,
+        (int64_t)ttl_ms
+    };
+    control.msg = make_rc_integer_message(ids, values, 4);
+
+    // O encoder de CallProcessID deste build do FlexRIC não é usado; a
+    // transação canônica viaja no RAN parameter 4 (TRANSACTION_ID).
+    control.proc_id = NULL;
+
+    printf("[XAPP-ENERGY][E2SM-RC] tx cell=%lld power=%d%% transaction=%llu ttl=%dms\n",
+           (long long)cell_id, power_percent,
+           (unsigned long long)transaction, ttl_ms);
+    fflush(stdout);
+
+    sm_ans_xapp_t answer = control_sm_xapp_api(node, SM_RC_ID, &control);
+
+    printf("[XAPP-ENERGY][E2SM-RC] rx cell=%lld transaction=%llu success=%d\n",
+           (long long)cell_id, (unsigned long long)transaction,
+           answer.success ? 1 : 0);
+    fflush(stdout);
+
+    free_rc_ctrl_req_data(&control);
+    return answer.success;
+}
+
+/* Aplica a potência em todas as células gerenciadas (2..4). */
+static int apply_power_to_radio(int power_percent, int ttl_ms, uint64_t transaction)
+{
+    load_e2_node_manifest();
+
+    e2_node_arr_xapp_t nodes = e2_nodes_xapp_api();
+    bool seen[MANAGED_CELL_LAST + 1] = {false};
+    int sent = 0;
+
+    for (size_t i = 0; i < nodes.len; ++i) {
+        uint32_t raw = nodes.n[i].id.nb_id.nb_id;
+        if (raw == 0) continue;
+
+        int64_t cell = logical_cell_from_node(&nodes.n[i].id);
+        printf("[XAPP-ENERGY][E2] E2 node raw=%u logical_cell=%lld\n",
+               raw, (long long)cell);
+
+        if (cell < MANAGED_CELL_FIRST || cell > MANAGED_CELL_LAST) continue;
+        if (seen[cell]) continue;
+        seen[cell] = true;
+
+        if (send_power_control(&nodes.n[i].id, cell, power_percent,
+                               transaction, ttl_ms)) {
+            sent++;
+        }
+    }
+
+    free_e2_node_arr_xapp(&nodes);
+
+    if (sent == 0) {
+        printf("[XAPP-ENERGY][E2] AVISO: nenhum E2 node compatível encontrado; "
+               "controle de potência não transmitido\n");
+    } else {
+        printf("[XAPP-ENERGY][E2] Controle transmitido para %d célula(s)\n", sent);
+    }
+    fflush(stdout);
+    return sent;
+}
+
+/*******************************************************************************
  * EXECUÇÃO DE COMANDO
  ******************************************************************************/
-static void execute_action(energy_action_e action, int ru_count, int mmwave_count, int power_level)
+static void execute_action(energy_action_e action, int ru_count, int mmwave_count,
+                           int power_level, int ttl_seconds, uint64_t transaction_hint)
 {
     // Aplicar estado
     if (ru_count >= 0) {
@@ -409,6 +710,45 @@ static void execute_action(energy_action_e action, int ru_count, int mmwave_coun
     printf("\033[1;36m      - Executing: \033[0m%s\n", action_to_string(action));
     printf("\033[1;36m      - State: \033[0mRU=%d, mmWave=%d, Power=%d%%\n",
            g_xapp_state.ru_count, g_xapp_state.mmwave_count, g_xapp_state.power_level);
+
+    // MAINTAIN não altera a potência do rádio: não gera controle E2.
+    if (action == ACTION_MAINTAIN) {
+        printf("\033[1;36m      - E2: \033[0mMAINTAIN (sem controle de potência)\n");
+        return;
+    }
+
+    if (power_level < 0) {
+        printf("\033[1;33m      - E2: \033[0mcomando sem power_level válido; "
+               "controle não transmitido\n");
+        return;
+    }
+
+    // Validar faixa e granularidade exigidas pelo ns-3
+    // (mmwave-enb-net-device.cc: 25..100, múltiplo de 5).
+    int power = power_level;
+    if (power < RC_MIN_POWER_PERCENT) {
+        printf("\033[1;33m      - E2: \033[0mpower=%d%% abaixo do mínimo; "
+               "ajustado para %d%%\n", power, RC_MIN_POWER_PERCENT);
+        power = RC_MIN_POWER_PERCENT;
+    }
+    if (power > RC_MAX_POWER_PERCENT) {
+        power = RC_MAX_POWER_PERCENT;
+    }
+    power = ((power + 2) / 5) * 5;
+    if (power > RC_MAX_POWER_PERCENT) {
+        power = RC_MAX_POWER_PERCENT;
+    }
+
+    int ttl_ms = (ttl_seconds > 0 ? ttl_seconds : DEFAULT_TTL_SECONDS) * 1000;
+    if (ttl_ms < RC_MIN_TTL_MS) ttl_ms = RC_MIN_TTL_MS;
+    if (ttl_ms > RC_MAX_TTL_MS) ttl_ms = RC_MAX_TTL_MS;
+
+    uint64_t transaction = next_energy_transaction(transaction_hint);
+
+    printf("\033[1;36m      - E2: \033[0mSET_POWER power=%d%% transaction=%llu ttl=%dms\n",
+           power, (unsigned long long)transaction, ttl_ms);
+
+    apply_power_to_radio(power, ttl_ms, transaction);
 }
 
 /*******************************************************************************
@@ -428,7 +768,8 @@ static bool check_watchdog(void)
             g_xapp_state.watchdog_triggered = true;
             
             // Executar FULL_POWER
-            execute_action(ACTION_FULL_POWER, 1, 1, 100);
+            execute_action(ACTION_FULL_POWER, 1, 1, 100,
+                           DEFAULT_TTL_SECONDS, 0);
             g_xapp_state.full_power_count++;
         }
         return false;  // Watchdog ativo
@@ -477,8 +818,10 @@ static void* command_monitor_thread(void* arg)
                 printf("  Motivo: %s\n", cmd.reason);
                 printf("  TTL: %ds\n", cmd.ttl_seconds);
                 
-                // Executar comando
-                execute_action(cmd.action, cmd.ru_count, cmd.mmwave_count, cmd.power_level);
+                // Executar comando (inclui o controle E2SM-RC)
+                execute_action(cmd.action, cmd.ru_count, cmd.mmwave_count,
+                               cmd.power_level, cmd.ttl_seconds,
+                               cmd.timestamp_ns);
                 
                 // Atualizar estatísticas
                 switch (cmd.action) {

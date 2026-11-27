@@ -41,6 +41,7 @@
 #define SRC_MMWAVE_MODEL_MMWAVE_SPECTRUM_PHY_H_
 
 #include <algorithm>
+#include <vector>
 #include <ns3/object-factory.h>
 #include <ns3/event-id.h>
 #include <ns3/spectrum-value.h>
@@ -268,12 +269,44 @@ private:
    */
   double Min (const SpectrumValue& specVal);
 
+  /**
+   * A received data frame from a non-serving cell.  We retain it until the
+   * reception that it overlaps has finished, so the trace can use the final
+   * aggregate desired PSD rather than an arrival-order dependent value.
+   */
+  struct CrossCellOverlap
+  {
+    uint16_t m_interfererCellId;
+    Ptr<const SpectrumValue> m_interfererPsd;
+    Time m_overlapDuration;
+  };
+
+  /** Return received power only in resource blocks active in both PSDs. */
+  double CalculateSharedPowerW (const SpectrumValue& lhs, const SpectrumValue& rhs) const;
+  /** Emit the completed, physically received cross-cell overlaps for this DL RX. */
+  void EmitCrossCellInterference ();
+  /** Emit every completed useful DL reception, including no-overlap cases. */
+  void EmitServingCellReception ();
+  /** Remove foreign signals that cannot overlap a subsequent useful RX. */
+  void PruneActiveCrossCellSignals ();
+
+  struct ActiveCrossCellSignal
+  {
+    uint16_t m_interfererCellId;
+    Ptr<const SpectrumValue> m_interfererPsd;
+    Time m_end;
+  };
+
   Ptr<mmWaveInterference> m_interferenceData;
   Ptr<MobilityModel> m_mobility;
   Ptr<NetDevice> m_device;
   Ptr<SpectrumChannel> m_channel;
   Ptr<const SpectrumModel> m_rxSpectrumModel;
   Ptr<SpectrumValue> m_txPsd;
+  Ptr<const SpectrumValue> m_noisePsd;
+  Ptr<SpectrumValue> m_currentDesiredRxPsd;
+  std::vector<ActiveCrossCellSignal> m_activeCrossCellSignals;
+  std::vector<CrossCellOverlap> m_currentCrossCellOverlaps;
   //Ptr<PacketBurst> m_txPacketBurst;
   std::list<Ptr<PacketBurst> > m_rxPacketBurstList;
   std::list<Ptr<MmWaveControlMessage> > m_rxControlMessageList;
@@ -298,6 +331,22 @@ private:
 
   TracedCallback<RxPacketTraceParams> m_rxPacketTraceEnb;
   TracedCallback<RxPacketTraceParams> m_rxPacketTraceUe;
+  /**
+   * Actual post-channel foreign-cell energy that overlapped a useful DL
+   * reception.  The callback arguments are IMSI, component carrier, serving
+   * cell, interferer cell, desired received power, interferer received power,
+   * receiver noise power, and overlap duration in seconds.
+   */
+  TracedCallback<uint64_t, uint8_t, uint16_t, uint16_t, double, double, double, double>
+      m_crossCellInterferenceTrace;
+  /**
+   * Completed useful DL reception.  Arguments are IMSI, component carrier,
+   * actual PHY serving cell, desired received power, receiver noise power,
+   * and reception duration in seconds.  This is independent of eNB RRC
+   * context membership, which can contain several cells in MC.
+   */
+  TracedCallback<uint64_t, uint8_t, uint16_t, double, double, double>
+      m_servingCellReceptionTrace;
 
   SpectrumValue m_sinrPerceived;
 
@@ -328,4 +377,3 @@ private:
 
 
 #endif /* SRC_MMWAVE_MODEL_MMWAVE_SPECTRUM_PHY_H_ */
-

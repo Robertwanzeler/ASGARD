@@ -1,0 +1,347 @@
+{
+  "policy_type": "slice_priority",
+  "interface": "A1",
+  "timestamp": 1795117155,
+  "valid_until": 1795117455,
+  "source": "rApp-ResourceOptimizer",
+  "status": "BALANCED",
+  "policy_id": "slice_1795117155482",
+  "ack_required": true,
+  "waiting_ack": true,
+  "slicer_state": "UNKNOWN",
+  "slice_priority": {
+    "camera_slice": 1,
+    "ue_slice": 1
+  },
+  "prb_reserve": {
+    "camera_slice": 50,
+    "ue_slice": 50
+  },
+  "recommendations": {
+    "prioritize_cameras": false,
+    "reserve_prb": true,
+    "enforce_sla": false,
+    "armd_verified": true,
+    "armd_attention_domain": "global"
+  },
+  "per_ue_resource_policy": {
+    "version": "per_ue_floor_v1",
+    "application_status": "pending_ack",
+    "ack_required": true,
+    "policy_id": "slice_1795117155482",
+    "floor_policy": "sla_per_ue_v1",
+    "allocations": [
+      {
+        "ue_id": "camera-1",
+        "imsi": 1,
+        "service": "camera",
+        "domain": "ran",
+        "floor_share": 0.0825,
+        "sla": {
+          "throughput_mbps": 25.0,
+          "latency_ms": 80.0
+        },
+        "allocated_share": 0.0825,
+        "reinforcement_share": 0.0,
+        "floor_met": true
+      },
+      {
+        "ue_id": "camera-2",
+        "imsi": 2,
+        "service": "camera",
+        "domain": "ran",
+        "floor_share": 0.0825,
+        "sla": {
+          "throughput_mbps": 25.0,
+          "latency_ms": 80.0
+        },
+        "allocated_share": 0.0825,
+        "reinforcement_share": 0.0,
+        "floor_met": true
+      },
+      {
+        "ue_id": "camera-3",
+        "imsi": 3,
+        "service": "camera",
+        "domain": "ran",
+        "floor_share": 0.0825,
+        "sla": {
+          "throughput_mbps": 25.0,
+          "latency_ms": 80.0
+        },
+        "allocated_share": 0.0825,
+        "reinforcement_share": 0.0,
+        "floor_met": true
+      },
+      {
+        "ue_id": "sensor-1",
+        "imsi": 4,
+        "service": "sensor",
+        "domain": "ai",
+        "floor_share": 0.016143146589,
+        "sla": {
+          "latency_ms": 500.0,
+          "packet_loss_percent": 5.0,
+          "delivery_success_percent": 95.0
+        },
+        "allocated_share": 0.016143146589,
+        "reinforcement_share": 0.0,
+        "floor_met": true
+      },
+      {
+        "ue_id": "sensor-2",
+        "imsi": 5,
+        "service": "sensor",
+        "domain": "ai",
+        "floor_share": 0.016143146589,
+        "sla": {
+          "latency_ms": 500.0,
+          "packet_loss_percent": 5.0,
+          "delivery_success_percent": 95.0
+        },
+        "allocated_share": 0.016143146589,
+        "reinforcement_share": 0.0,
+        "floor_met": true
+      },
+      {
+        "ue_id": "sensor-3",
+        "imsi": 6,
+        "service": "sensor",
+        "domain": "ai",
+        "floor_share": 0.016143146589,
+        "sla": {
+          "latency_ms": 500.0,
+          "packet_loss_percent": 5.0,
+          "delivery_success_percent": 95.0
+        },
+        "allocated_share": 0.016143146589,
+        "reinforcement_share": 0.0,
+        "floor_met": true
+      },
+      {
+        "ue_id": "sensor-4",
+        "imsi": 7,
+        "service": "sensor",
+        "domain": "ai",
+        "floor_share": 0.016143146589,
+        "sla": {
+          "latency_ms": 500.0,
+          "packet_loss_percent": 5.0,
+          "delivery_success_percent": 95.0
+        },
+        "allocated_share": 0.016143146589,
+        "reinforcement_share": 0.0,
+        "floor_met": true
+      },
+      {
+        "ue_id": "sensor-5",
+        "imsi": 8,
+        "service": "sensor",
+        "domain": "ai",
+        "floor_share": 0.016143146589,
+        "sla": {
+          "latency_ms": 500.0,
+          "packet_loss_percent": 5.0,
+          "delivery_success_percent": 95.0
+        },
+        "allocated_share": 0.016143146589,
+        "reinforcement_share": 0.0,
+        "floor_met": true
+      },
+      {
+        "ue_id": "sensor-6",
+        "imsi": 9,
+        "service": "sensor",
+        "domain": "ai",
+        "floor_share": 0.016143146589,
+        "sla": {
+          "latency_ms": 500.0,
+          "packet_loss_percent": 5.0,
+          "delivery_success_percent": 95.0
+        },
+        "allocated_share": 0.016143146589,
+        "reinforcement_share": 0.0,
+        "floor_met": true
+      },
+      {
+        "ue_id": "sensor-7",
+        "imsi": 10,
+        "service": "sensor",
+        "domain": "ai",
+        "floor_share": 0.016143146589,
+        "sla": {
+          "latency_ms": 500.0,
+          "packet_loss_percent": 5.0,
+          "delivery_success_percent": 95.0
+        },
+        "allocated_share": 0.016143146589,
+        "reinforcement_share": 0.0,
+        "floor_met": true
+      },
+      {
+        "ue_id": "sensor-8",
+        "imsi": 11,
+        "service": "sensor",
+        "domain": "ai",
+        "floor_share": 0.016143146589,
+        "sla": {
+          "latency_ms": 500.0,
+          "packet_loss_percent": 5.0,
+          "delivery_success_percent": 95.0
+        },
+        "allocated_share": 0.016143146589,
+        "reinforcement_share": 0.0,
+        "floor_met": true
+      },
+      {
+        "ue_id": "sensor-9",
+        "imsi": 12,
+        "service": "sensor",
+        "domain": "ai",
+        "floor_share": 0.016143146589,
+        "sla": {
+          "latency_ms": 500.0,
+          "packet_loss_percent": 5.0,
+          "delivery_success_percent": 95.0
+        },
+        "allocated_share": 0.016143146589,
+        "reinforcement_share": 0.0,
+        "floor_met": true
+      },
+      {
+        "ue_id": "sensor-10",
+        "imsi": 13,
+        "service": "sensor",
+        "domain": "ai",
+        "floor_share": 0.016143146589,
+        "sla": {
+          "latency_ms": 500.0,
+          "packet_loss_percent": 5.0,
+          "delivery_success_percent": 95.0
+        },
+        "allocated_share": 0.016143146589,
+        "reinforcement_share": 0.0,
+        "floor_met": true
+      },
+      {
+        "ue_id": "sensor-11",
+        "imsi": 14,
+        "service": "sensor",
+        "domain": "ai",
+        "floor_share": 0.016143146589,
+        "sla": {
+          "latency_ms": 500.0,
+          "packet_loss_percent": 5.0,
+          "delivery_success_percent": 95.0
+        },
+        "allocated_share": 0.016143146589,
+        "reinforcement_share": 0.0,
+        "floor_met": true
+      },
+      {
+        "ue_id": "sensor-12",
+        "imsi": 15,
+        "service": "sensor",
+        "domain": "ai",
+        "floor_share": 0.016143146589,
+        "sla": {
+          "latency_ms": 500.0,
+          "packet_loss_percent": 5.0,
+          "delivery_success_percent": 95.0
+        },
+        "allocated_share": 0.016143146589,
+        "reinforcement_share": 0.0,
+        "floor_met": true
+      },
+      {
+        "ue_id": "vehicle-1",
+        "imsi": 16,
+        "service": "vehicle",
+        "domain": "ai",
+        "floor_share": 0.024214719883,
+        "sla": {
+          "latency_ms": 20.0,
+          "packet_loss_percent": 1.0
+        },
+        "allocated_share": 0.024214719883,
+        "reinforcement_share": 0.0,
+        "floor_met": true
+      },
+      {
+        "ue_id": "vehicle-2",
+        "imsi": 17,
+        "service": "vehicle",
+        "domain": "ai",
+        "floor_share": 0.024214719883,
+        "sla": {
+          "latency_ms": 20.0,
+          "packet_loss_percent": 1.0
+        },
+        "allocated_share": 0.024214719883,
+        "reinforcement_share": 0.0,
+        "floor_met": true
+      },
+      {
+        "ue_id": "vehicle-3",
+        "imsi": 18,
+        "service": "vehicle",
+        "domain": "ai",
+        "floor_share": 0.024214719883,
+        "sla": {
+          "latency_ms": 20.0,
+          "packet_loss_percent": 1.0
+        },
+        "allocated_share": 0.024214719883,
+        "reinforcement_share": 0.0,
+        "floor_met": true
+      },
+      {
+        "ue_id": "vehicle-4",
+        "imsi": 19,
+        "service": "vehicle",
+        "domain": "ai",
+        "floor_share": 0.024214719883,
+        "sla": {
+          "latency_ms": 20.0,
+          "packet_loss_percent": 1.0
+        },
+        "allocated_share": 0.024214719883,
+        "reinforcement_share": 0.0,
+        "floor_met": true
+      },
+      {
+        "ue_id": "vehicle-5",
+        "imsi": 20,
+        "service": "vehicle",
+        "domain": "ai",
+        "floor_share": 0.024214719883,
+        "sla": {
+          "latency_ms": 20.0,
+          "packet_loss_percent": 1.0
+        },
+        "allocated_share": 0.024214719884,
+        "reinforcement_share": 0.0,
+        "floor_met": true
+      }
+    ],
+    "allocation_count": 20,
+    "floor_violation_count": 0,
+    "r_ran": 0.24750000000000003,
+    "r_ai": 0.31479135848322265,
+    "usable_budget": 0.7203913207524917,
+    "allocation_state": "ALLOWED"
+  },
+  "armd": {
+    "enabled": true,
+    "mode": "assist",
+    "scenario": "greenran_global_noop",
+    "domain": "global",
+    "source": "runtime_neutral",
+    "confidence": 0.0,
+    "override_applied": false,
+    "reason": "no validated ARMD risk matched; neutral proposal"
+  },
+  "camera_demand": {
+    "active": 2
+  }
+}

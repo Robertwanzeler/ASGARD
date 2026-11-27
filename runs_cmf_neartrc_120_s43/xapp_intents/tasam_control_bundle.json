@@ -1,0 +1,78 @@
+{
+  "bootstrap": false,
+  "cells": [
+    {
+      "apply_power": 1,
+      "cell_id": 2,
+      "tx_power_percent": 100,
+      "ue_policies": []
+    },
+    {
+      "apply_power": 1,
+      "cell_id": 3,
+      "tx_power_percent": 100,
+      "ue_policies": []
+    },
+    {
+      "apply_power": 1,
+      "cell_id": 4,
+      "tx_power_percent": 100,
+      "ue_policies": []
+    }
+  ],
+  "infra": {
+    "compute_fraction": 1.0,
+    "groups": {
+      "collectors": {
+        "cpu_period_us": 100000,
+        "cpu_quota_us": 100000,
+        "io_weight": 100,
+        "memory_high_bytes": 536870912
+      },
+      "rapp_armd": {
+        "cpu_period_us": 100000,
+        "cpu_quota_us": 200000,
+        "io_weight": 100,
+        "memory_high_bytes": 1073741824
+      },
+      "ric_xapps": {
+        "cpu_period_us": 100000,
+        "cpu_quota_us": 100000,
+        "io_weight": 100,
+        "memory_high_bytes": 805306368
+      },
+      "simulator": {
+        "cpu_period_us": 100000,
+        "cpu_quota_us": 200000,
+        "io_weight": 100,
+        "memory_high_bytes": 2147483648
+      },
+      "tasam": {
+        "cpu_period_us": 100000,
+        "cpu_quota_us": 100000,
+        "io_weight": 100,
+        "memory_high_bytes": 1073741824
+      }
+    },
+    "io_fraction": 1.0,
+    "mode": "unrestricted",
+    "persistence": {
+      "compress_logs": true,
+      "sqlite_batch_rows": 100
+    },
+    "resource_profile": "standard",
+    "schema": "greenran.infra.budget.v1",
+    "telemetry": {
+      "analytic_period_ms": 1000,
+      "safety_period_ms": 100
+    }
+  },
+  "issued_at_ns": 1795538197474630041,
+  "mode": "failsafe",
+  "policy_id": "failsafe-80712324ffd94ff382ba3fe7d7e62daa",
+  "reason": "sla_violation",
+  "schema": "greenran.control.bundle.v2",
+  "sequence": 220,
+  "sim_time_s": 111.2,
+  "ttl_ms": 5000
+}

@@ -14,6 +14,14 @@ export GREENRAN_RUNS_DIR="${GREENRAN_RUNS_DIR:-$PROJECT_DIR/runs}"
 export GREENRAN_INSTANCE_NAME="${GREENRAN_INSTANCE_NAME:-default}"
 export GREENRAN_PORT_OFFSET="${GREENRAN_PORT_OFFSET:-0}"
 
+# Credenciais locais de monitoramento (arquivo nao versionado; ver .gitignore)
+if [ -f "$PROJECT_DIR/secrets.env" ]; then
+    # shellcheck disable=SC1091
+    set -a
+    . "$PROJECT_DIR/secrets.env"
+    set +a
+fi
+
 resolve_ric_dir() {
     local candidates=(
         "$PROJECT_DIR/flexric/build_e2ap_v1"
@@ -102,6 +110,8 @@ load_greenran_runtime() {
     export GREENRAN_INFLUXDB_DB="${GREENRAN_INFLUXDB_DB:-$(runtime_json_get monitoring.influxdb_db)}"
     export GREENRAN_GUI_PORT="${GREENRAN_GUI_PORT:-$(runtime_json_get monitoring.gui_port)}"
     export GREENRAN_PUSH_INTERVAL="${GREENRAN_PUSH_INTERVAL:-$(runtime_json_get monitoring.push_interval_seconds)}"
+    export GREENRAN_INFLUX_SYNC_INTERVAL="${GREENRAN_INFLUX_SYNC_INTERVAL:-5}"
+    export GREENRAN_INFLUX_SYNC_FRESHNESS_SECONDS="${GREENRAN_INFLUX_SYNC_FRESHNESS_SECONDS:-60}"
     export GREENRAN_ORCHESTRATOR_INTERVAL="${GREENRAN_ORCHESTRATOR_INTERVAL:-$(runtime_json_get orchestrator.interval_seconds)}"
     export GREENRAN_ORCHESTRATOR_SYNTHETIC_DAYS="${GREENRAN_ORCHESTRATOR_SYNTHETIC_DAYS:-$(runtime_json_get orchestrator.synthetic_days)}"
     export GREENRAN_ML_ENABLED="${GREENRAN_ML_ENABLED:-$(runtime_json_get ml.enabled)}"
@@ -166,6 +176,8 @@ load_greenran_runtime() {
     export GREENRAN_TASAM_EXPORT_LOG="$STATE_DIR/tasam_article_export.log"
     export GREENRAN_TASAM_TRUE_ONLINE_LOG="$STATE_DIR/tasam_true_online_real.log"
     export GREENRAN_RAPP_ONLINE_RETRAIN_LOG="$STATE_DIR/rapp_online_retrain.log"
+    export GREENRAN_INFLUX_SYNC_LOG="$STATE_DIR/influx_sync.log"
+    export GREENRAN_INFLUX_SYNC_CHECKPOINT="$STATE_DIR/influx_sync.checkpoint"
     export GREENRAN_DB_SNAPSHOT_DIR="${GREENRAN_DB_SNAPSHOT_DIR:-$STATE_DIR/db_snapshots}"
     export GREENRAN_DB_SNAPSHOT_ENABLED="${GREENRAN_DB_SNAPSHOT_ENABLED:-1}"
     export GREENRAN_TASAM_EXPORT_DIR="${GREENRAN_TASAM_EXPORT_DIR:-$STATE_DIR/tasam_article_export}"
@@ -209,6 +221,7 @@ load_greenran_runtime() {
     export GREENRAN_XAPP_VEHICLE_PID="$STATE_DIR/xapp_vehicle.pid"
     export GREENRAN_CSV_PID="$STATE_DIR/csv_metrics.pid"
     export GREENRAN_RAPP_PID="$STATE_DIR/rapp.pid"
+    export GREENRAN_INFLUX_SYNC_PID="$STATE_DIR/influx_sync.pid"
     export GREENRAN_PUSH_APP1_PID="$STATE_DIR/push_app1.pid"
     export GREENRAN_PUSH_APP2_PID="$STATE_DIR/push_app2.pid"
     export GREENRAN_PUSH_APP3_PID="$STATE_DIR/push_app3.pid"

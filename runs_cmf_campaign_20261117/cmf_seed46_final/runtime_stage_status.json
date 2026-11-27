@@ -1,0 +1,15 @@
+{
+  "schema": "greenran.runtime_stage_status.v1",
+  "generated_at": 1795795054,
+  "generated_at_iso": "2026-11-27T12:57:34",
+  "mode": "passive_observation",
+  "current_stage": "await_allowed",
+  "required_streak": 3,
+  "latest_decision": "BLOCKED",
+  "latest_reason": "CÂMERA SLA: Throughput 24.1Mbps < 25Mbps (mínimo)",
+  "latest_datetime": "2026-11-17 18:07:48",
+  "allowed_streak": 0,
+  "blocked_streak": 10,
+  "stage1_allowed_reached_at": null,
+  "stage2_blocked_reached_at": null
+}

@@ -31,6 +31,15 @@ class TestCsvToMetricsProxyLatency(unittest.TestCase):
         collector.scenario_control_path = base / "article00_scenario_control.json"
         return collector
 
+    def test_trace_resolution_falls_back_to_sibling_ns3_energy_directory(self):
+        collector = self._collector()
+        energy_dir = collector.input_dir.parent / "ns3_energy"
+        energy_dir.mkdir()
+        pdcp_trace = energy_dir / "DlPdcpStats.txt"
+        pdcp_trace.write_text("trace\n", encoding="utf-8")
+
+        self.assertEqual(collector._resolve_trace_file("pdcp"), pdcp_trace)
+
     def test_no_pdcp_fallback_publishes_explicit_proxy_latency(self):
         collector = self._collector()
         result = collector.aggregate_metrics_without_pdcp(

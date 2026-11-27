@@ -1,0 +1,37 @@
+{
+  "schema": "greenran.scenario_control.v1",
+  "generated_at": 1795488890,
+  "generated_at_iso": "2026-11-23T23:54:50",
+  "scenario": "baseline_recovery_after_app2",
+  "collection_event_profile": "drl_article_v1",
+  "collection_event_cycle": 2,
+  "collection_event_stage_index": 8,
+  "collection_event_stage_name": "baseline_recovery_after_app2",
+  "collection_event_target_domain": "global",
+  "duration_s": 120,
+  "note": "Recupera\u00e7\u00e3o ap\u00f3s guarda do App2 para o DRL voltar a emitir trace.",
+  "sim_time_s": 0.0,
+  "cycle_elapsed_s": 0.0,
+  "stage_elapsed_s": 0.0,
+  "stage_remaining_s": 120.0,
+  "app1_camera_override": {
+    "enabled": false,
+    "source": "collection_event_alternator",
+    "mode": "real_only_collection"
+  },
+  "app2_sensor_override": {
+    "enabled": false,
+    "source": "collection_event_alternator",
+    "mode": "real_only_collection"
+  },
+  "vehicle_override": {
+    "enabled": false,
+    "source": "collection_event_alternator",
+    "mode": "real_only_collection"
+  },
+  "network_health_override": {
+    "enabled": false,
+    "source": "collection_event_alternator",
+    "mode": "real_only_collection"
+  }
+}

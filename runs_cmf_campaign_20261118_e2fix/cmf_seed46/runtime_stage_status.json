@@ -1,0 +1,15 @@
+{
+  "schema": "greenran.runtime_stage_status.v1",
+  "generated_at": 1795795054,
+  "generated_at_iso": "2026-11-27T12:57:34",
+  "mode": "passive_observation",
+  "current_stage": "await_blocked",
+  "required_streak": 3,
+  "latest_decision": "ALLOWED",
+  "latest_reason": "ECO MODE: CVaR=15.3ms em zona saudável + P95=1.3ms + slope=0.00ms/s (stable) → Economia extrema (25%)",
+  "latest_datetime": "2026-11-19 16:38:50",
+  "allowed_streak": 10,
+  "blocked_streak": 0,
+  "stage1_allowed_reached_at": "2026-11-19 14:36:24",
+  "stage2_blocked_reached_at": null
+}

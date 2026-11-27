@@ -10,34 +10,39 @@ services:
       - '8000:8000'
     depends_on:
       - influxdb
+    env_file:
+      - ../../../secrets.env
     environment:
       - INFLUXDB_DATABASE=influx
       - INFLUXDB_HOST=influxdb
-      - INFLUXDB_PASSWORD=admin
       - INFLUXDB_PORT=8086
       - INFLUXDB_USERNAME=admin
       - NS3_HOST=10.237.71.110
 
   influxdb:
     image: influxdb:1.8-alpine
-    env_file: configuration.env
+    restart: unless-stopped
+    env_file:
+      - configuration.env
+      - ../../../secrets.env
     ports:
       - '127.0.0.1:8086:8086'
-    command: sh -c "influxd & sleep 10 && influx -database influx -execute 'delete from /\w*/'; tail -f /dev/null"
     volumes:
       - ./:/imports
       - influxdb_data:/var/lib/influxdb
 
   grafana:
-    image: grafana/grafana:8.0.2
+    image: grafana/grafana:11.5.10
+    restart: unless-stopped
     depends_on:
       - influxdb
-    env_file: configuration.env
+    env_file:
+      - configuration.env
+      - ../../../secrets.env
     links:
       - influxdb
     ports:
-      - '3000:3000'
-    command: sh -c "echo \"1,2,3\" > provacsv.csv"
+      - '127.0.0.1:3000:3000'
     volumes:
       - grafana_data:/var/lib/grafana
       - ./grafana/provisioning/:/etc/grafana/provisioning/

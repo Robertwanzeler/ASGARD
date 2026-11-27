@@ -16,6 +16,12 @@
       "source": "provisional_configurable_value"
     }
   },
+  "virtual_components": {
+    "du": { "idle_w": 90.0, "active_w": 160.0, "source": "provisional_configurable_value" },
+    "transport": { "idle_w": 20.0, "dynamic_w_per_gbps": 8.0, "capacity_gbps": 10.0, "source": "provisional_configurable_value" },
+    "core": { "idle_w": 45.0, "dynamic_w_per_gbps": 12.0, "capacity_gbps": 10.0, "source": "provisional_configurable_value" },
+    "ue": { "idle_w": 0.4, "dynamic_w": 1.2, "capacity_mbps": 50.0, "source": "provisional_configurable_value" }
+  },
   "notes": [
     "Valores iniciais são calibração provisória, não leitura de wattímetro.",
     "Substituir pelos watts nominais do laboratório ou fabricante antes da conclusão física.",

@@ -19,10 +19,11 @@ import requests
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 from greenran_paths import STATE_DIR, as_str  # noqa: E402
-from greenran_runtime import load_runtime_config  # noqa: E402
+from greenran_runtime import get_influx_credentials, load_runtime_config  # noqa: E402
 
 
 RUNTIME_CONFIG = load_runtime_config()
+INFLUX_AUTH = get_influx_credentials(RUNTIME_CONFIG)
 DEFAULT_INFLUX_HOST = RUNTIME_CONFIG["monitoring"]["influxdb_host"]
 DEFAULT_INFLUX_PORT = int(RUNTIME_CONFIG["monitoring"]["influxdb_port"])
 DEFAULT_INFLUX_DB = RUNTIME_CONFIG["monitoring"]["influxdb_db"]
@@ -89,6 +90,7 @@ def push_lines(lines: list[str], host: str, port: int, db: str) -> bool:
             url,
             data="\n".join(lines),
             headers={"Content-Type": "application/octet-stream"},
+            auth=INFLUX_AUTH if INFLUX_AUTH[0] else None,
             timeout=5,
         )
         return response.status_code == 204

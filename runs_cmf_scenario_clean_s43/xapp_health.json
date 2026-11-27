@@ -1,0 +1,39 @@
+{
+  "SLICER": {
+    "status": "STOPPED",
+    "socket": "UNRESPONSIVE",
+    "socket_path": "/home/robert/orange_nuclear/runs_cmf_scenario_clean_s43/sockets/slicer.sock",
+    "transport_mode": "socket",
+    "socket_required": true,
+    "pid": null,
+    "last_cycle": 499,
+    "total_restarts": 0,
+    "last_heartbeat": "2026-11-23T23:20:49.375712"
+  },
+  "ENERGY": {
+    "status": "STOPPED",
+    "socket": "UNRESPONSIVE",
+    "socket_path": "/home/robert/orange_nuclear/runs_cmf_scenario_clean_s43/sockets/energy_saver.sock",
+    "transport_mode": "socket",
+    "socket_required": true,
+    "pid": null,
+    "last_cycle": 499,
+    "total_restarts": 0,
+    "last_heartbeat": "2026-11-23T23:20:49.375741"
+  },
+  "VEHICLE": {
+    "status": "RUNNING",
+    "pid": 1367495,
+    "last_cycle": 499,
+    "total_restarts": 0,
+    "last_heartbeat": "2026-11-23T23:20:49.375880"
+  },
+  "TASAM_ACTUATOR": {
+    "status": "NOT_REQUIRED",
+    "pid": null,
+    "control_plane": "legacy",
+    "required": false,
+    "last_cycle": 499,
+    "last_heartbeat": "2026-11-23T23:20:49.375895"
+  }
+}

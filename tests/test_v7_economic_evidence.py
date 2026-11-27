@@ -9,6 +9,24 @@ from src.greenran_paths import get_fixed_service_imsis
 
 
 class TestV7EconomicEvidence(unittest.TestCase):
+    def test_datalake_makes_each_simulated_ue_window_idempotent(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            lake = DataLake(str(Path(tmp) / "rapp.db"))
+            rows = [
+                {"imsi": 1, "device_type": "camera", "throughput_kbps": 10.0},
+                {"imsi": 2, "device_type": "sensor", "throughput_kbps": 20.0},
+            ]
+            self.assertTrue(lake.record_ue_metrics(timestamp=100, ue_metrics_list=rows, sim_time_s=10.0))
+            self.assertFalse(lake.record_ue_metrics(timestamp=101, ue_metrics_list=rows, sim_time_s=10.0))
+            changed = [dict(row) for row in rows]
+            changed[1]["throughput_kbps"] = 21.0
+            with self.assertRaisesRegex(ValueError, "conflicting UE metric receipt"):
+                lake.record_ue_metrics(timestamp=102, ue_metrics_list=changed, sim_time_s=10.0)
+            self.assertEqual(lake.conn.execute("SELECT COUNT(*) FROM ue_metrics").fetchone()[0], 2)
+            self.assertEqual(
+                lake.conn.execute("SELECT COUNT(*) FROM ue_metric_ingestion_conflicts").fetchone()[0], 1
+            )
+
     def test_collector_calculates_loss_and_keeps_vehicle_pdcp_loss(self):
         with tempfile.TemporaryDirectory() as tmp:
             collector = ExtendedMetricsCollector(

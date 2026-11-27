@@ -1,0 +1,17 @@
+{
+  "action": "CONDITIONAL_REDUCE",
+  "power_level": 90,
+  "requested_power_percent": 60.0,
+  "applied_power_percent": 90,
+  "power_safety_override_reason": "",
+  "action_correlation_id": "",
+  "action_origin": "rapp_live",
+  "application_status": "",
+  "ru_count": 1,
+  "mmwave_count": 1,
+  "timestamp": 1794945434,
+  "timestamp_ns": 1794945434798459129,
+  "ttl_seconds": 3,
+  "reason": "CONDITIONAL rApp fallback: C\u00c2MERA: Throughput 25.4Mbps em [25-30Mbps] - margem protegida",
+  "version": "1.0"
+}

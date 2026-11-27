@@ -31,6 +31,7 @@
 #include "ns3/point-to-point-helper.h"
 #include <ns3/lte-ue-net-device.h>
 #include "ns3/mmwave-helper.h"
+#include "ns3/mmwave-mac-trace.h"
 #include "ns3/epc-helper.h"
 #include "ns3/mmwave-point-to-point-epc-helper.h"
 #include "../src/mmwave/model/node-container-manager.h"
@@ -80,6 +81,9 @@ int num_of_mmdev = 0;
 // is set from the command line before the simulator starts.
 bool g_nativeAggregatedEvidenceEnabled = false;
 std::map<uint16_t, std::string> g_lastAssociationSignature;
+static std::ofstream g_articleKpiRlfTrace;
+static std::ofstream g_articleKpiRrcRejectTrace;
+static std::ofstream g_articleKpiHandoverTrace;
 // Monotonic per-cell association epoch: incremented every time a cell's
 // UE signature changes (handover in/out).  Exposed in the association
 // trace so downstream evidence consumers can group rows by epoch.
@@ -105,6 +109,70 @@ NativeSourceGeneration ()
       return std::string (configured);
     }
   return g_nativeAggregatedEvidenceEnabled ? "native-v5" : "native-v3";
+}
+
+static void
+WriteArticleKpiRlf(uint64_t imsi, uint16_t cellId, double lastSinrValue)
+{
+  g_articleKpiRlfTrace << Simulator::Now().GetSeconds() << "," << imsi << "," << cellId << ","
+                       << lastSinrValue << std::endl;
+}
+
+static void
+WriteArticleKpiRrcReject(uint64_t imsi, uint16_t cellId, uint16_t rnti)
+{
+  g_articleKpiRrcRejectTrace << Simulator::Now().GetSeconds() << "," << imsi << "," << cellId
+                             << "," << rnti << std::endl;
+}
+
+static void
+WriteArticleKpiHandover(uint64_t imsi,
+                        uint16_t sourceCellId,
+                        uint16_t targetCellId,
+                        uint16_t rnti)
+{
+  g_articleKpiHandoverTrace << Simulator::Now().GetSeconds() << "," << imsi << ","
+                            << sourceCellId << "," << targetCellId << "," << rnti << std::endl;
+}
+
+static void
+OpenArticleKpiTraces(const std::string& evidencePath)
+{
+  g_articleKpiRlfTrace.open(evidencePath + "/ArticleKpiRlfTrace.csv",
+                            std::ios_base::out | std::ios_base::trunc);
+  g_articleKpiRrcRejectTrace.open(evidencePath + "/ArticleKpiRrcRejectTrace.csv",
+                                  std::ios_base::out | std::ios_base::trunc);
+  g_articleKpiHandoverTrace.open(evidencePath + "/ArticleKpiHandoverTrace.csv",
+                                 std::ios_base::out | std::ios_base::trunc);
+  if (!g_articleKpiRlfTrace.is_open() || !g_articleKpiRrcRejectTrace.is_open() ||
+      !g_articleKpiHandoverTrace.is_open())
+    {
+      NS_FATAL_ERROR("Could not open article KPI event traces in " << evidencePath);
+    }
+  g_articleKpiRlfTrace << "TimeSeconds,Imsi,CellId,LastSinrValue" << std::endl;
+  g_articleKpiRrcRejectTrace << "TimeSeconds,Imsi,CellId,Rnti" << std::endl;
+  g_articleKpiHandoverTrace << "TimeSeconds,Imsi,SourceCellId,TargetCellId,Rnti" << std::endl;
+}
+
+static void
+ConnectArticleKpiTraces()
+{
+  const bool lteRlfConnected = Config::ConnectWithoutContextFailSafe(
+      "/NodeList/*/DeviceList/*/LteUeRrc/RadioLinkFailure",
+      MakeCallback(&WriteArticleKpiRlf));
+  const bool mmWaveRlfConnected = Config::ConnectWithoutContextFailSafe(
+      "/NodeList/*/DeviceList/*/MmWaveUeRrc/RadioLinkFailure",
+      MakeCallback(&WriteArticleKpiRlf));
+  const bool rejectConnected = Config::ConnectWithoutContextFailSafe(
+      "/NodeList/*/DeviceList/*/LteEnbRrc/ConnectionRejected",
+      MakeCallback(&WriteArticleKpiRrcReject));
+  const bool handoverConnected = Config::ConnectWithoutContextFailSafe(
+      "/NodeList/*/DeviceList/*/LteEnbRrc/HandoverEndOkDetails",
+      MakeCallback(&WriteArticleKpiHandover));
+  if ((!lteRlfConnected && !mmWaveRlfConnected) || !rejectConnected || !handoverConnected)
+    {
+      NS_FATAL_ERROR("Could not connect all article KPI RRC trace sources");
+    }
 }
 
 // The Python orchestrator publishes this sidecar before sending an E2
@@ -630,7 +698,7 @@ TasamAssociationSnapshot (NetDeviceContainer devices, std::string filename,
                                                             : associationTransaction)
                       << "," << associationContext.decisionId << ","
                       << associationContext.correlation
-                      << ",ue_association,1," << associationContext.sleepTransactionId
+                      << ",rrc_context_membership,1," << associationContext.sleepTransactionId
                       << std::endl;
             }
         }
@@ -799,8 +867,9 @@ EnableScenarioTraces (Ptr<MmWaveHelper> helper, bool minimal, bool aggregated)
 {
   if (aggregated)
     {
-      // PDCP is the only high-volume trace required for real SLA evidence.
-      // Native control snapshots provide the applied allocation/power state.
+      // Keep scheduler symbol accounting compact while retaining per-UE PDCP
+      // evidence for service satisfaction.
+      helper->EnableEnbSchedTrace ();
       helper->EnablePdcpTraces ();
       return;
     }
@@ -1295,7 +1364,11 @@ main(int argc, char *argv[]) {
   uint32_t vehiclePacketIntervalUs = 4000;
   bool enableTracesAfterAttach = false;
   bool useMcUeDevices = true;
+  // CMF campaign 2026-11-17: explicit RNG seed so that seeds 43/46/47 are
+  // genuine independent replications rather than directory-name labels.
+  uint32_t cmfCampaignSeed = 1;
   CommandLine cmd;
+  cmd.AddValue("seed", "ns-3 RNG seed (CMF campaign replications)", cmfCampaignSeed);
   cmd.AddValue("ueCount", "Total number of UE nodes to instantiate", ueCount);
   cmd.AddValue("cameraUeCount", "Number of camera UEs from the start of the IMSI range", cameraUeCount);
   cmd.AddValue("vehicleUeCount", "Number of vehicle UEs reserved at the end of the IMSI range", vehicleUeCount);
@@ -1319,6 +1392,10 @@ main(int argc, char *argv[]) {
   cmd.AddValue("nativeEvidencePeriodMs", "Compact native evidence period in milliseconds", nativeEvidencePeriodMs);
   cmd.AddValue("useMcUeDevices", "Use LTE-anchored multi-connectivity UE devices instead of mmWave-only UE devices", useMcUeDevices);
   cmd.Parse(argc, argv);
+
+  // CMF campaign 2026-11-17: apply the requested RNG seed after Parse().
+  ns3::RngSeedManager::SetSeed(cmfCampaignSeed);
+  ns3::RngSeedManager::SetRun(1);
 
   bool harqEnabled = true;
 
@@ -1396,6 +1473,10 @@ main(int argc, char *argv[]) {
   const auto nativeEvidencePath = [&nativeEvidenceDir](const std::string& name) {
     return nativeEvidenceDir.empty() ? name : nativeEvidenceDir + "/" + name;
   };
+  if (enableTraces)
+    {
+      OpenArticleKpiTraces(nativeEvidenceDir.empty() ? "." : nativeEvidenceDir);
+    }
 
   NS_LOG_UNCOND("e2lteEnabled " << e2lteEnabled << " e2nrEnabled " << e2nrEnabled
                                  << " e2ControlEnabled " << e2ControlEnabled << " e2du "
@@ -1488,6 +1569,20 @@ main(int argc, char *argv[]) {
   const bool strictVehicleProfile = v5VehicleProfile || v6VehicleProfile || safeVehicleProfile;
   Config::SetDefault("ns3::MmWaveBearerStatsCalculator::VehiclePdcpEventOutputFilename",
                       StringValue(strictVehicleProfile ? nativeEvidencePath("VehiclePdcpPduTrace.csv") : ""));
+  Config::SetDefault("ns3::MmWaveBearerStatsConnector::CrossCellInterferenceOutputFilename",
+                     StringValue(strictVehicleProfile
+                                     ? nativeEvidencePath("UeCrossCellInterferenceTrace.csv")
+                                     : ""));
+  Config::SetDefault("ns3::MmWaveBearerStatsConnector::ServingCellReceptionOutputFilename",
+                     StringValue(strictVehicleProfile
+                                     ? nativeEvidencePath("UeServingCellReceptionTrace.csv")
+                                     : ""));
+  Config::SetDefault("ns3::MmWaveMacTrace::SchedInfoOutputFilename",
+                     StringValue(nativeAggregatedEvidence
+                                     ? "/dev/null"
+                                     : nativeEvidencePath("EnbSchedAllocTraces.txt")));
+  Config::SetDefault("ns3::MmWaveMacTrace::SchedCellLoadOutputFilename",
+                     StringValue(nativeEvidencePath("EnbSchedCellLoadSummary.csv")));
 
   // The compact v9 fidelity profile keeps only PDCP plus the native
   // aggregated control/allocation and energy evidence.  These helper
@@ -1770,6 +1865,10 @@ Config::SetDefault ("ns3::ThreeGppChannelConditionModel::UpdatePeriod",
 
   // Add X2 interfaces
   mmwaveHelper->AddX2Interface(lteEnbNodes, mmWaveEnbNodes);
+  if (enableTraces)
+    {
+      ConnectArticleKpiTraces();
+    }
 
   if (enableTraces && !enableTracesAfterAttach) {
       EnableScenarioTraces (mmwaveHelper, nativeMinimalTraces, nativeAggregatedEvidence);
@@ -2064,6 +2163,17 @@ Config::SetDefault ("ns3::ThreeGppChannelConditionModel::UpdatePeriod",
           // final row is what lets the validator integrate the whole
           // post-warmup window instead of stopping one interval early.
           constexpr uint32_t energySampleCount = 12;
+          // CMF campaign 2026-11-17: also sample exactly at the 18 s warm-up
+          // boundary so the evaluation window [18, 120] s can be integrated
+          // from native cumulative joules with no interpolation.
+          constexpr double cmfWarmupBoundaryS = 18.0;
+          Simulator::Schedule (
+              Seconds (cmfWarmupBoundaryS),
+              &EnergyConsumptionSnapshot,
+              x,
+              filename.str (),
+              deviceEModel.Get (x),
+              DynamicCast<MmWaveEnbNetDevice> (mmWaveEnbDevs.Get (x)));
           for (uint32_t sample = 1; sample <= energySampleCount; ++sample)
             {
               const double sampleTime = sample < energySampleCount
@@ -2205,9 +2315,16 @@ Config::SetDefault ("ns3::ThreeGppChannelConditionModel::UpdatePeriod",
       Simulator::Stop(Seconds(simTime));
       NS_LOG_INFO("Run Simulation.");
       Simulator::Run();
+      if (enableTraces)
+        {
+          MmWaveMacTrace::WriteSchedCellLoadSummary();
+        }
     }
 
   Simulator::Destroy();
+  g_articleKpiRlfTrace.close();
+  g_articleKpiRrcRejectTrace.close();
+  g_articleKpiHandoverTrace.close();
   NS_LOG_INFO("Done.");
   return 0;
 }

@@ -130,6 +130,10 @@ class TestTASAMArticleScenario(unittest.TestCase):
         self.assertIn('GREENRAN_REQUIRE_REAL_PDCP="1"', script)
         self.assertIn('GREENRAN_NS3_ENABLE_TRACES_AFTER_ATTACH="${GREENRAN_NS3_ENABLE_TRACES_AFTER_ATTACH:-0}"', script)
         self.assertIn('GREENRAN_NS3_USE_MC_UE_DEVICES="${GREENRAN_NS3_USE_MC_UE_DEVICES:-true}"', script)
+        self.assertIn('GREENRAN_NS3_E2LTE_ENABLED="${GREENRAN_NS3_E2LTE_ENABLED:-false}"', script)
+        self.assertIn('GREENRAN_NS3_E2_CONTROL_ENABLED="${GREENRAN_NS3_E2_CONTROL_ENABLED:-false}"', script)
+        self.assertIn('GREENRAN_NS3_E2_CONTROL_ENABLED="$GREENRAN_NS3_E2_CONTROL_ENABLED"', script)
+        self.assertIn('GREENRAN_NS3_E2LTE_ENABLED="$GREENRAN_NS3_E2LTE_ENABLED"', script)
 
     def test_ns3_supervisor_uses_article_cli_arguments_for_pdcp_traces(self):
         root = Path(__file__).resolve().parents[1]

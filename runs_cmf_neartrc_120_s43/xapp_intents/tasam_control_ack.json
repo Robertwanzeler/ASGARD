@@ -1,0 +1,34 @@
+{
+  "ack": true,
+  "applied": true,
+  "cell_results": [],
+  "e2_transactions": 6,
+  "expected_nodes": 3,
+  "fallback": true,
+  "management_tx_bytes": 1510,
+  "mode": "failsafe",
+  "nodes_ready": true,
+  "observed_confirmations": 6,
+  "policy_id": "failsafe-80712324ffd94ff382ba3fe7d7e62daa",
+  "requested_cells": [
+    {
+      "cell_id": 2,
+      "expected_ues": 0,
+      "tx_power_percent": 100
+    },
+    {
+      "cell_id": 3,
+      "expected_ues": 0,
+      "tx_power_percent": 100
+    },
+    {
+      "cell_id": 4,
+      "expected_ues": 0,
+      "tx_power_percent": 100
+    }
+  ],
+  "schema": "greenran.control.ack.v2",
+  "sequence": 220,
+  "sim_time_s": 111.2,
+  "ttl_ms": 5000
+}

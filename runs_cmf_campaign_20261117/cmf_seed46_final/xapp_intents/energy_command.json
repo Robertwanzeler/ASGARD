@@ -1,0 +1,17 @@
+{
+  "action": "FULL_POWER",
+  "power_level": 100,
+  "requested_power_percent": 60.0,
+  "applied_power_percent": 100,
+  "power_safety_override_reason": "critical_safety_envelope",
+  "action_correlation_id": "",
+  "action_origin": "rapp_live",
+  "application_status": "",
+  "ru_count": 1,
+  "mmwave_count": 1,
+  "timestamp": 1794949668,
+  "timestamp_ns": 1794949668650569227,
+  "ttl_seconds": 5,
+  "reason": "BLOCKED/SAFETY: C\u00c2MERA SLA: Throughput 24.1Mbps < 25Mbps (m\u00ednimo)",
+  "version": "1.0"
+}

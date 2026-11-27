@@ -1,0 +1,35 @@
+{
+  "schema": "greenran.app3.pdcp_real_snapshot.v1",
+  "source": "ns3_pdcp_real",
+  "pdcp_provenance": "pdcp_real",
+  "valid": true,
+  "validation_reason": "ok",
+  "vehicle_imsis": [
+    "16",
+    "17",
+    "18",
+    "19",
+    "20"
+  ],
+  "simulation": {
+    "mode": "ns3_real_vehicle_ues",
+    "total_ues": 17
+  },
+  "vehicles": {
+    "total_vehicles": 5,
+    "min_tx_pdus": 753,
+    "min_rx_pdus": 487,
+    "min_sample_window_s": 30.099999999999998,
+    "sample_window_s": 30.099999999999998,
+    "ego_present": false,
+    "high_risk_vehicles": 0,
+    "medium_risk_vehicles": 0,
+    "degraded_autonomy_vehicles": 0,
+    "max_latency_ms": 6.642093211009175,
+    "max_packet_loss_percent": 35.3253652058433
+  },
+  "network": {
+    "max_latency_ms": 6.642093211009175,
+    "max_packet_loss_percent": 35.3253652058433
+  }
+}

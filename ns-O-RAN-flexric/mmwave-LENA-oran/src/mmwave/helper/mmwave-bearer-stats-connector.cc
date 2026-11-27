@@ -46,6 +46,7 @@
 #include <ns3/lte-ue-rrc.h>
 
 #include <limits>
+#include <iomanip>
 
 namespace ns3
 {
@@ -267,6 +268,14 @@ MmWaveBearerStatsConnector::~MmWaveBearerStatsConnector()
     {
         m_mmWaveSinrOutFile.close();
     }
+    if (m_crossCellInterferenceOutFile.is_open())
+    {
+        m_crossCellInterferenceOutFile.close();
+    }
+    if (m_servingCellReceptionOutFile.is_open())
+    {
+        m_servingCellReceptionOutFile.close();
+    }
     if (m_lteSinrOutFile.is_open())
     {
         m_lteSinrOutFile.close();
@@ -306,6 +315,20 @@ MmWaveBearerStatsConnector::GetTypeId(void)
                 "Name of the file where the mmWave eNB sinr will be saved.",
                 StringValue("MmWaveSinrTime.txt"),
                 MakeStringAccessor(&MmWaveBearerStatsConnector::SetMmWaveSinrOutputFilename),
+                MakeStringChecker())
+            .AddAttribute(
+                "CrossCellInterferenceOutputFilename",
+                "CSV destination for actual post-channel cross-cell DL interference components.",
+                StringValue(""),
+                MakeStringAccessor(
+                    &MmWaveBearerStatsConnector::SetCrossCellInterferenceOutputFilename),
+                MakeStringChecker())
+            .AddAttribute(
+                "ServingCellReceptionOutputFilename",
+                "CSV destination for actual completed useful DL receptions at UEs.",
+                StringValue(""),
+                MakeStringAccessor(
+                    &MmWaveBearerStatsConnector::SetServingCellReceptionOutputFilename),
                 MakeStringChecker())
             .AddAttribute("LteSinrOutputFilename",
                           "Name of the file where the LTE eNB sinr will be saved.",
@@ -432,6 +455,22 @@ MmWaveBearerStatsConnector::EnsureConnected()
         Config::ConnectFailSafe(
             "/NodeList/*/DeviceList/*/LteEnbRrc/NotifyMmWaveSinr",
             MakeBoundCallback(&MmWaveBearerStatsConnector::NotifyMmWaveSinr, this));
+        Config::ConnectFailSafe(
+            "/NodeList/*/DeviceList/*/ComponentCarrierMap/*/MmWaveUePhy/DlSpectrumPhy/"
+            "CrossCellInterference",
+            MakeBoundCallback(&MmWaveBearerStatsConnector::NotifyCrossCellInterference, this));
+        Config::ConnectFailSafe(
+            "/NodeList/*/DeviceList/*/ComponentCarrierMap/*/MmWaveUePhy/DlSpectrumPhy/"
+            "ServingCellReception",
+            MakeBoundCallback(&MmWaveBearerStatsConnector::NotifyServingCellReception, this));
+        Config::ConnectFailSafe(
+            "/NodeList/*/DeviceList/*/MmWaveComponentCarrierMapUe/*/MmWaveUePhy/"
+            "DlSpectrumPhy/CrossCellInterference",
+            MakeBoundCallback(&MmWaveBearerStatsConnector::NotifyCrossCellInterference, this));
+        Config::ConnectFailSafe(
+            "/NodeList/*/DeviceList/*/MmWaveComponentCarrierMapUe/*/MmWaveUePhy/"
+            "DlSpectrumPhy/ServingCellReception",
+            MakeBoundCallback(&MmWaveBearerStatsConnector::NotifyServingCellReception, this));
         Config::ConnectFailSafe(
             "/NodeList/*/DeviceList/*/LteUePhy/ReportCurrentCellRsrpSinr",
             MakeBoundCallback(&MmWaveBearerStatsConnector::NotifyLteSinr, this));
@@ -680,6 +719,117 @@ MmWaveBearerStatsConnector::PrintMmWaveSinr(uint64_t imsi, uint16_t cellId, long
 }
 
 void
+MmWaveBearerStatsConnector::NotifyCrossCellInterference(
+    MmWaveBearerStatsConnector* c,
+    std::string context,
+    uint64_t imsi,
+    uint8_t componentCarrierId,
+    uint16_t servingCellId,
+    uint16_t interfererCellId,
+    double desiredRxPowerW,
+    double interfererRxPowerW,
+    double noisePowerW,
+    double overlapSeconds)
+{
+    c->PrintCrossCellInterference(imsi,
+                                  componentCarrierId,
+                                  servingCellId,
+                                  interfererCellId,
+                                  desiredRxPowerW,
+                                  interfererRxPowerW,
+                                  noisePowerW,
+                                  overlapSeconds);
+}
+
+void
+MmWaveBearerStatsConnector::PrintCrossCellInterference(uint64_t imsi,
+                                                        uint8_t componentCarrierId,
+                                                        uint16_t servingCellId,
+                                                        uint16_t interfererCellId,
+                                                        double desiredRxPowerW,
+                                                        double interfererRxPowerW,
+                                                        double noisePowerW,
+                                                        double overlapSeconds)
+{
+    if (GetCrossCellInterferenceOutputFilename().empty())
+    {
+        return;
+    }
+    if (!m_crossCellInterferenceOutFile.is_open())
+    {
+        m_crossCellInterferenceOutFile.open(GetCrossCellInterferenceOutputFilename().c_str());
+        if (m_crossCellInterferenceOutFile.is_open())
+        {
+            m_crossCellInterferenceOutFile
+                << "Time,Imsi,ComponentCarrierId,ServingCellId,InterfererCellId,"
+                   "DesiredRxPowerW,InterfererRxPowerW,NoisePowerW,OverlapSeconds" << std::endl;
+        }
+    }
+    if (!m_crossCellInterferenceOutFile.is_open())
+    {
+        NS_LOG_ERROR("Unable to open cross-cell interference trace: "
+                     << GetCrossCellInterferenceOutputFilename());
+        return;
+    }
+    m_crossCellInterferenceOutFile << std::setprecision(17)
+                                   << Simulator::Now().GetNanoSeconds() / 1.0e9 << ","
+                                   << imsi << "," << static_cast<uint32_t>(componentCarrierId) << ","
+                                   << servingCellId << "," << interfererCellId << ","
+                                   << desiredRxPowerW << "," << interfererRxPowerW << ","
+                                   << noisePowerW << "," << overlapSeconds << std::endl;
+}
+
+void
+MmWaveBearerStatsConnector::NotifyServingCellReception(
+    MmWaveBearerStatsConnector* c,
+    std::string context,
+    uint64_t imsi,
+    uint8_t componentCarrierId,
+    uint16_t servingCellId,
+    double desiredRxPowerW,
+    double noisePowerW,
+    double receptionSeconds)
+{
+    c->PrintServingCellReception(imsi, componentCarrierId, servingCellId,
+                                 desiredRxPowerW, noisePowerW, receptionSeconds);
+}
+
+void
+MmWaveBearerStatsConnector::PrintServingCellReception(uint64_t imsi,
+                                                       uint8_t componentCarrierId,
+                                                       uint16_t servingCellId,
+                                                       double desiredRxPowerW,
+                                                       double noisePowerW,
+                                                       double receptionSeconds)
+{
+    if (GetServingCellReceptionOutputFilename().empty())
+    {
+        return;
+    }
+    if (!m_servingCellReceptionOutFile.is_open())
+    {
+        m_servingCellReceptionOutFile.open(GetServingCellReceptionOutputFilename().c_str());
+        if (m_servingCellReceptionOutFile.is_open())
+        {
+            m_servingCellReceptionOutFile
+                << "Time,Imsi,ComponentCarrierId,ServingCellId,DesiredRxPowerW,NoisePowerW,ReceptionSeconds"
+                << std::endl;
+        }
+    }
+    if (!m_servingCellReceptionOutFile.is_open())
+    {
+        NS_LOG_ERROR("Unable to open serving-cell reception trace: "
+                     << GetServingCellReceptionOutputFilename());
+        return;
+    }
+    m_servingCellReceptionOutFile << std::setprecision(17)
+                                  << Simulator::Now().GetNanoSeconds() / 1.0e9 << ","
+                                  << imsi << "," << static_cast<uint32_t>(componentCarrierId) << ","
+                                  << servingCellId << "," << desiredRxPowerW << ","
+                                  << noisePowerW << "," << receptionSeconds << std::endl;
+}
+
+void
 MmWaveBearerStatsConnector::RecordVehicleConnectivity(uint64_t imsi,
                                                        uint16_t cellId,
                                                        uint16_t rnti,
@@ -811,6 +961,18 @@ MmWaveBearerStatsConnector::GetMmWaveSinrOutputFilename(void)
 }
 
 std::string
+MmWaveBearerStatsConnector::GetCrossCellInterferenceOutputFilename(void)
+{
+    return m_crossCellInterferenceOutputFilename;
+}
+
+std::string
+MmWaveBearerStatsConnector::GetServingCellReceptionOutputFilename(void)
+{
+    return m_servingCellReceptionOutputFilename;
+}
+
+std::string
 MmWaveBearerStatsConnector::GetLteSinrOutputFilename(void)
 {
     return m_lteSinrOutputFilename;
@@ -868,6 +1030,18 @@ void
 MmWaveBearerStatsConnector::SetMmWaveSinrOutputFilename(std::string outputFilename)
 {
     m_mmWaveSinrOutputFilename = outputFilename;
+}
+
+void
+MmWaveBearerStatsConnector::SetCrossCellInterferenceOutputFilename(std::string outputFilename)
+{
+    m_crossCellInterferenceOutputFilename = outputFilename;
+}
+
+void
+MmWaveBearerStatsConnector::SetServingCellReceptionOutputFilename(std::string outputFilename)
+{
+    m_servingCellReceptionOutputFilename = outputFilename;
 }
 
 void

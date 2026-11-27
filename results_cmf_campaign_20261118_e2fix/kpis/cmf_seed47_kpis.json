@@ -1,0 +1,89 @@
+{
+  "energy": {
+    "available": true,
+    "cells": {
+      "2": {
+        "base_j": 32587.8,
+        "base_time_s": 18.0,
+        "delta_j": 186131.2,
+        "final_j": 218719.0,
+        "final_time_s": 119.9,
+        "model_power_pct_mean": 100,
+        "n_samples_window": 12,
+        "tx_power_pct_max": 100,
+        "tx_power_pct_mean": 100,
+        "tx_power_pct_min": 100
+      },
+      "3": {
+        "base_j": 12087.6,
+        "base_time_s": 18.0,
+        "delta_j": 67980.2,
+        "final_j": 80067.8,
+        "final_time_s": 119.9,
+        "model_power_pct_mean": 90,
+        "n_samples_window": 12,
+        "tx_power_pct_max": 90,
+        "tx_power_pct_mean": 90,
+        "tx_power_pct_min": 90
+      },
+      "4": {
+        "base_j": 14176.3,
+        "base_time_s": 18.0,
+        "delta_j": 77172.4,
+        "final_j": 91348.7,
+        "final_time_s": 119.9,
+        "model_power_pct_mean": 90,
+        "n_samples_window": 12,
+        "tx_power_pct_max": 90,
+        "tx_power_pct_mean": 90,
+        "tx_power_pct_min": 90
+      }
+    },
+    "reason": null,
+    "total_kj_window": 331.28380000000004
+  },
+  "label": "cmf_seed47",
+  "lake": {
+    "power": {
+      "commanded": {
+        "max": 100,
+        "mean": 67.3076923076923,
+        "min": 60,
+        "n": 26
+      },
+      "observed": {
+        "max": null,
+        "mean": null,
+        "min": null,
+        "n": 0
+      }
+    },
+    "sla": {}
+  },
+  "pdcp": {
+    "available": true,
+    "latency_ms": {
+      "max": 17.9248,
+      "mean": 1.0473185636764706,
+      "median": 1.00926,
+      "min": 0.767773,
+      "n": 20400,
+      "p95": 1.2400979999999997,
+      "p99": 1.5349031999999978
+    },
+    "loss": {
+      "aggregated_pct": 0.020496394460164803,
+      "n_ues": 20,
+      "per_ue_max_pct": 0.5789422039054067,
+      "per_ue_mean_pct": 0.09945246439254356,
+      "rx_packets": 1204843,
+      "tx_packets": 1205090
+    },
+    "n_rows_window": 20400
+  },
+  "run_dir": "runs_cmf_campaign_20261118_e2fix/cmf_seed47",
+  "window_s": [
+    18.0,
+    120.0
+  ]
+}

@@ -191,6 +191,27 @@ def fetch_rows(db: Path, table: str, last_id: int) -> list[sqlite3.Row]:
         conn.close()
 
 
+def _influx_auth():
+    """Credenciais v1 via env ou secrets.env local (retorna tuple p/ requests)."""
+    import os
+
+    user = os.environ.get('GREENRAN_INFLUXDB_USER', '')
+    password = os.environ.get('GREENRAN_INFLUXDB_PASSWORD', '')
+    if not user:
+        secrets_path = Path(__file__).resolve().parents[1] / 'secrets.env'
+        try:
+            secret_lines = secrets_path.read_text(encoding='utf-8').splitlines()
+        except OSError:
+            secret_lines = []
+        for line in secret_lines:
+            stripped = line.strip()
+            if stripped.startswith('GREENRAN_INFLUXDB_USER='):
+                user = stripped.split('=', 1)[1].strip()
+            elif stripped.startswith('GREENRAN_INFLUXDB_PASSWORD='):
+                password = stripped.split('=', 1)[1].strip()
+    return (user, password) if user else None
+
+
 def publish(lines: list[str], url: str) -> None:
     if not lines:
         return
@@ -198,6 +219,7 @@ def publish(lines: list[str], url: str) -> None:
         url,
         data="\n".join(lines).encode("utf-8"),
         headers={"Content-Type": "application/octet-stream"},
+        auth=_influx_auth(),
         timeout=10,
     )
     response.raise_for_status()

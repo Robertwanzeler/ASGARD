@@ -96,8 +96,18 @@ def build_xapp_command(xapp_name, binary_path, config_file, flexric_lib, xapp_po
     parallel slots; otherwise it silently falls back to FlexRIC's default
     port (36422) and its transport ACK can be delivered by the wrong RIC.
     """
-    command = [binary_path, "-c", config_file, "-p", f"{flexric_lib}/"]
-    command.extend(["-x", str(xapp_port)])
+    command = [binary_path, "-x", str(xapp_port),
+               "-c", config_file, "-p", f"{flexric_lib}/"]
+    # CMF campaign 2026-11-17: the legacy build of xapp_energy_saver in
+    # flexric/build_e2ap_v1 does not accept the -x (xapp port) flag.  Passing
+    # it makes the process exit immediately with "invalid option -- 'x'",
+    # so the energy controller never applies any power reduction.  The
+    # energy saver uses FlexRIC's default port; with a single RIC per run
+    # there is no cross-talk.  All other xApps keep -x for isolated slots.
+    # CMF 2026-11-18 E2SM-RC fix: -x deve vir ANTES de -c/-p; o FlexRIC
+    # reaplica os defaults ao carregar o arquivo de config e sobrescreve
+    # xapp_port se -x aparecer depois (observado: PORT voltava a 36422).
+    # A porta é passada a TODOS os xApps, inclusive energy_saver.
     return command
 
 
@@ -332,6 +342,8 @@ class XAppManager:
             return False
         
         if not self.is_running(xapp_name):
+            if xapp_name == "tasam_actuator":
+                self._stop_tasam_actuator_child()
             print(f"[XAppManager] {xapp_name} não está rodando")
             return True
         
@@ -370,6 +382,54 @@ class XAppManager:
         except Exception as e:
             print(f"[XAppManager] ERRO ao parar {xapp_name}: {e}")
             return False
+
+    def _stop_tasam_actuator_child(self):
+        supervisor_pid_path = XAPP_PID_PATHS["tasam_actuator"]
+        child_pid_path = Path(supervisor_pid_path).with_name(
+            "xapp_tasam_actuator_child.pid"
+        )
+        try:
+            child_pid = int(child_pid_path.read_text(encoding="utf-8").strip())
+        except (OSError, ValueError):
+            child_pid_path.unlink(missing_ok=True)
+            return
+
+        try:
+            command = Path(f"/proc/{child_pid}/cmdline").read_bytes()
+        except OSError:
+            child_pid_path.unlink(missing_ok=True)
+            return
+        if b"xapp_tasam_actuator" not in command:
+            child_pid_path.unlink(missing_ok=True)
+            return
+
+        try:
+            os.kill(child_pid, signal.SIGTERM)
+        except ProcessLookupError:
+            child_pid_path.unlink(missing_ok=True)
+            return
+        except PermissionError as exc:
+            print(f"[XAppManager] ERRO ao parar filho do TA-SAM actuator: {exc}")
+            return
+
+        deadline = time.monotonic() + 1.0
+        while time.monotonic() < deadline and Path(f"/proc/{child_pid}").exists():
+            time.sleep(0.1)
+
+        if Path(f"/proc/{child_pid}").exists():
+            try:
+                command = Path(f"/proc/{child_pid}/cmdline").read_bytes()
+            except OSError:
+                command = b""
+            if b"xapp_tasam_actuator" in command:
+                try:
+                    os.kill(child_pid, signal.SIGKILL)
+                except ProcessLookupError:
+                    pass
+                except PermissionError as exc:
+                    print(f"[XAppManager] ERRO ao forçar parada do TA-SAM actuator: {exc}")
+                    return
+        child_pid_path.unlink(missing_ok=True)
     
     def is_running(self, xapp_name):
         """
@@ -467,6 +527,8 @@ class XAppManager:
     
     def _cleanup(self, xapp_name):
         """Remove arquivos PID e limpa processo."""
+        if xapp_name == "tasam_actuator":
+            self._stop_tasam_actuator_child()
         pid_path = XAPP_PID_PATHS.get(xapp_name)
         
         if pid_path and os.path.exists(pid_path):
@@ -482,9 +544,22 @@ class XAppManager:
         """Limpa TODOS os processos zumbis de xApps."""
         import subprocess
         print("[XAppManager] Limpando processos zumbis...")
+        supervised_tasam = os.environ.get(
+            "GREENRAN_TASAM_REQUIRE_E2_READY_BEFORE_RAPP", "0"
+        ).strip().lower() in {"1", "true", "yes", "on"}
 
         if os.environ.get("GREENRAN_CLEAN_SCOPE", "instance") != "instance":
-            for pattern in ['xapp_slicer', 'xapp_energy_sav', 'xapp_vehicle_control.py', 'xapp_tasam_actuator', 'run_slicer', 'run_energy', 'VehicleControl']:
+            patterns = [
+                'xapp_slicer',
+                'xapp_energy_sav',
+                'xapp_vehicle_control.py',
+                'run_slicer',
+                'run_energy',
+                'VehicleControl',
+            ]
+            if not supervised_tasam:
+                patterns.append('xapp_tasam_actuator')
+            for pattern in patterns:
                 try:
                     subprocess.run(['pkill', '-9', '-f', pattern],
                                   capture_output=True, timeout=2)
@@ -492,6 +567,8 @@ class XAppManager:
                     pass
         else:
             for xapp_name, pid_path in XAPP_PID_PATHS.items():
+                if xapp_name == "tasam_actuator" and supervised_tasam:
+                    continue
                 if not os.path.exists(pid_path):
                     continue
                 try:
@@ -501,9 +578,14 @@ class XAppManager:
                     print(f"[XAppManager] Processo {xapp_name} PID {pid} finalizado")
                 except Exception:
                     pass
+
+        if not supervised_tasam:
+            self._stop_tasam_actuator_child()
         
         # Remover todos os PID files antigos
         for xapp_name, pid_path in XAPP_PID_PATHS.items():
+            if xapp_name == "tasam_actuator" and supervised_tasam:
+                continue
             if os.path.exists(pid_path):
                 try:
                     os.remove(pid_path)

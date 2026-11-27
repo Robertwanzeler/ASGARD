@@ -86,8 +86,8 @@ def push_data_to_influx(
     client = InfluxDBClient(
         host=influx_host,
         port=influx_port,
-        username=influx_user or os.getenv('GREENRAN_INFLUXDB_USER', ''),
-        password=influx_password or os.getenv('GREENRAN_INFLUXDB_PASSWORD', ''),
+        username=influx_user or os.getenv('GREENRAN_INFLUXDB_USER', '') or os.getenv('INFLUXDB_USERNAME', ''),
+        password=influx_password or os.getenv('GREENRAN_INFLUXDB_PASSWORD', '') or os.getenv('INFLUXDB_PASSWORD', ''),
         database=db_name)
 
     client.create_database(db_name)

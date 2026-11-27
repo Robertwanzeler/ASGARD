@@ -278,6 +278,11 @@ LteUeRrc::GetTypeId(void)
                             "trace fired upon timeout RRC connection establishment because of T300",
                             MakeTraceSourceAccessor(&LteUeRrc::m_connectionTimeoutTrace),
                             "ns3::LteUeRrc::ImsiCidRntiTracedCallback")
+            .AddTraceSource("RadioLinkFailure",
+                            "trace fired upon radio link failure, exporting IMSI, serving cell, "
+                            "and the last SINR value supplied by PHY",
+                            MakeTraceSourceAccessor(&LteUeRrc::m_radioLinkFailureTrace),
+                            "ns3::LteUeRrc::RadioLinkFailureTracedCallback")
             .AddTraceSource("ConnectionReconfiguration",
                             "trace fired upon RRC connection reconfiguration",
                             MakeTraceSourceAccessor(&LteUeRrc::m_connectionReconfigurationTrace),
@@ -767,6 +772,7 @@ void
 LteUeRrc::DoNotifyRadioLinkFailure(double lastSinrValue)
 {
     NS_LOG_DEBUG("Rlf");
+    m_radioLinkFailureTrace(m_imsi, m_cellId, lastSinrValue);
 }
 
 void

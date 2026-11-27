@@ -147,6 +147,14 @@ public:
    */
   void SetSource (uint16_t sourceCellId, uint16_t sourceX2apId);
 
+  /**
+   * Set the target eNB cell for the case where a UE joins the current eNB
+   * as part of a handover procedure.
+   *
+   * \param targetCellId
+   */
+  void SetTargetCellId (uint16_t targetCellId);
+
   std::pair<uint16_t, uint16_t> GetSource (void);//mc
 
 
@@ -1225,6 +1233,10 @@ class LteEnbRrc : public Object
                                                 const uint16_t cellId,
                                                 const uint16_t rnti,
                                                 const uint16_t targetCid);
+    typedef void (*HandoverEndOkDetailsTracedCallback)(uint64_t imsi,
+                                                       uint16_t sourceCellId,
+                                                       uint16_t targetCellId,
+                                                       uint16_t rnti);
 
     /**
      * TracedCallback signature for receive measurement report events.
@@ -1935,6 +1947,7 @@ class LteEnbRrc : public Object
      * connection establishment. Exporting IMSI, cell ID, and RNTI.
      */
     TracedCallback<uint64_t, uint16_t, uint16_t> m_connectionEstablishedTrace;
+    TracedCallback<uint64_t, uint16_t, uint16_t> m_connectionRejectedTrace;
     /**
      * The `ConnectionReconfiguration` trace source. Fired upon RRC connection
      * reconfiguration. Exporting IMSI, cell ID, and RNTI.
@@ -1950,6 +1963,7 @@ class LteEnbRrc : public Object
      * handover procedure. Exporting IMSI, cell ID, and RNTI.
      */
     TracedCallback<uint64_t, uint16_t, uint16_t> m_handoverEndOkTrace;
+    TracedCallback<uint64_t, uint16_t, uint16_t, uint16_t> m_handoverEndOkDetailsTrace;
     /**
      * The `RecvMeasurementReport` trace source. Fired when measurement report is
      * received. Exporting IMSI, cell ID, and RNTI.

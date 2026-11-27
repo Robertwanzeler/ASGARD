@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# One-off operational validation: real PDCP, ten minutes of wall time, with
-# ARMD and TA-SAM as the only assistants.  This is intentionally not an A/B
-# campaign and does not stop after a fixed number of decisions.
+# One-off ASGARD-only operational run: real PDCP, ten minutes of wall time.
+# It is intentionally not an A/B campaign and does not stop after a fixed
+# number of decisions.
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 
@@ -11,7 +11,6 @@ MODEL_SEED="${1:-46}"
 RUN_DIR="${2:-$PROJECT_ROOT/runs/tasam_operational_assistant_only_20260814_seed46}"
 CHECKPOINT_DIR="${3:-$PROJECT_ROOT/runs/tasam_greenran_train_20260808/tasam_selective/seed_00${MODEL_SEED}/tasam_selective}"
 RUN_DIR="$(realpath -m "$RUN_DIR")"
-
 if [[ ! -f "$CHECKPOINT_DIR/tasam_marl_actors.pt" ]]; then
   echo "checkpoint TA-SAM ausente: $CHECKPOINT_DIR/tasam_marl_actors.pt" >&2
   exit 2
@@ -44,6 +43,8 @@ export GREENRAN_FIXED_SCENARIO_CONFIG="$PROJECT_ROOT/config/greenran_fixed_scena
 export GREENRAN_SIM_TIME="100000"
 export GREENRAN_WALL_TIME_LIMIT_SECONDS="${GREENRAN_WALL_TIME_LIMIT_SECONDS:-600}"
 export GREENRAN_WALL_KEEP_RIC="0"
+export GREENRAN_DRAIN_RAPP_BEFORE_STOP="${GREENRAN_DRAIN_RAPP_BEFORE_STOP:-1}"
+export GREENRAN_RAPP_DRAIN_SECONDS="${GREENRAN_RAPP_DRAIN_SECONDS:-60}"
 export GREENRAN_CLEAN_SCOPE="instance"
 export GREENRAN_COLLECTION_EVENT_PROFILE="${GREENRAN_COLLECTION_EVENT_PROFILE:-drl_article_conflict_forced_fast_v1}"
 # This launcher is a wall-clock operational run. Drive the scenario stages
@@ -65,13 +66,10 @@ export GREENRAN_TASAM_TRUE_ONLINE_ENABLED="0"
 export GREENRAN_ML_RETRAIN_ENABLED="false"
 export GREENRAN_PDCP_STALE_SECONDS="600"
 
-# Strict assistant-only arbitration: TA-SAM supplies the resource allocation,
-# ARMD supplies the safety envelope, and no live allocator or heuristic may
-# replace either assistant.
+# Restore the previous cooperative setup: ARMD supplies protection and
+# TA-SAM optimizes within the rApp's hierarchy.
 export GREENRAN_ARMD_MODE="assist"
-# Operational mode: ARMD supplies the safety envelope and TA-SAM optimizes
-# inside it; the rApp Judge remains the final authority.
-export GREENRAN_ASSISTANT_DECISION_MODE="${GREENRAN_ASSISTANT_DECISION_MODE:-cooperative_hierarchy}"
+export GREENRAN_ASSISTANT_DECISION_MODE="cooperative_hierarchy"
 export GREENRAN_ARMD_SUMMARY="$PROJECT_ROOT/runs/graphsage_article00_hybrid_final/hybrid_final_summary.json"
 export GREENRAN_TASAM_ADVISOR_ENABLED="1"
 export GREENRAN_TASAM_ADVISOR_MODE="assistant_only_control"
@@ -86,8 +84,8 @@ export GREENRAN_CONTROL_TRIAL_MIN_CONFIDENCE="0.60"
 export GREENRAN_CONTROL_TRIAL_MIN_RAN_DELTA="-0.01"
 export GREENRAN_CONTROL_TRIAL_MIN_AI_DELTA="-0.01"
 export GREENRAN_CONTROL_TRIAL_STATE="$RUN_DIR/control_trial_state.json"
-export GREENRAN_STOP_ON_DECISION_TARGET="0"
-export GREENRAN_DECISION_TARGET="1000000"
+export GREENRAN_STOP_ON_DECISION_TARGET="${GREENRAN_STOP_ON_DECISION_TARGET:-0}"
+export GREENRAN_DECISION_TARGET="${GREENRAN_DECISION_TARGET:-1000000}"
 export GREENRAN_AB_MODE="operational_assistant_only"
 export GREENRAN_AB_MODEL_SEED="$MODEL_SEED"
 export NS_GLOBAL_VALUE="RngRun=$MODEL_SEED"

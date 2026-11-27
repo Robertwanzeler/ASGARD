@@ -227,8 +227,13 @@ def get_current_metrics():
             with open(METRICS_FILE, 'r') as f:
                 payload = json.load(f)
                 if isinstance(payload, dict) and payload.get('global_metrics'):
-                    payload.setdefault('data_mode', 'runtime')
-                    payload.setdefault('data_source', METRICS_FILE)
+                    wall_status = _safe_read_json(Path(STATE_DIR) / 'wall_clock_status.json', {})
+                    if isinstance(wall_status, dict) and wall_status.get('phase') == 'finished':
+                        payload['data_mode'] = 'historical_db'
+                        payload['data_source'] = str(RAPP_DB_PATH)
+                    else:
+                        payload.setdefault('data_mode', 'runtime')
+                        payload.setdefault('data_source', METRICS_FILE)
                     return payload
         except:
             pass
@@ -588,6 +593,27 @@ def get_service_sla_status():
         'latency_ms': round(float(app3_observed.get('max_latency_ms', 0.0) or 0.0), 1),
         'packet_loss_percent': round(float(app3_observed.get('max_packet_loss_percent', 0.0) or 0.0), 1),
     }
+
+    # O agregado histórico não traz uma linha UE por serviço.  Os snapshots
+    # App2/App3 e o resumo de câmeras são a fonte correta para preencher a
+    # saúde operacional sem deixar sensores/veículos como "inativos".
+    if (get_current_metrics() or {}).get('data_mode') == 'historical_db':
+        network_quality = dict(network_quality or {})
+        network_quality.update({
+            'active_cameras': camera_service['active'],
+            'active_sensors': app2_service['active'],
+            'active_vehicles': app3_service['active'],
+            'camera_min_throughput_mbps': camera_service['throughput_mbps'],
+            'camera_max_latency_ms': camera_service['latency_ms'],
+            'vehicle_max_latency_ms': app3_service['latency_ms'],
+            'vehicle_max_packet_loss_percent': app3_service['packet_loss_percent'],
+            'camera_status': 'HISTORICO',
+            'sensor_status': 'OK' if app2_service['status'] == 'PROTEGIDA' else app2_service['status'],
+            'vehicle_status': 'OK' if app3_service['status'] == 'PROTEGIDA' else app3_service['status'],
+            'camera_score': 100.0 if camera_service['throughput_mbps'] >= 30.0 and camera_service['latency_ms'] < 80.0 else 60.0,
+            'sensor_score': 100.0 if app2_service['status'] == 'PROTEGIDA' else 60.0,
+            'vehicle_score': 100.0 if app3_service['status'] == 'PROTEGIDA' else 60.0,
+        })
 
     return {
         'camera': camera_service,
@@ -1474,6 +1500,17 @@ def get_collection_health_summary():
                 'note': 'O cenário segue coletando no regime real.',
             })
 
+        # A janela servida pode ser o último run concluído.  Nesse caso os
+        # timestamps continuam válidos como evidência, mas não representam
+        # uma coleta ativa neste instante.
+        current_metrics = get_current_metrics() or {}
+        if current_metrics.get('data_mode') == 'historical_db':
+            summary.update({
+                'status': 'historical',
+                'label': 'Histórico — concluído',
+                'note': 'Evidência congelada do run concluído; não há coleta ativa.',
+            })
+
         if peak_tp >= 50000.0 and (low_spikes + zeroish_spikes) > 0:
             summary['note'] += ' Há jitter de throughput no coletor, mas sem evidência de queda total do cenário.'
 
@@ -2089,6 +2126,11 @@ def build_mobile_ops_snapshot():
     marl_control_gate = get_latest_marl_control_gate()
     marl_gate_watch = get_marl_gate_watch_status()
 
+    historical = metrics.get('data_mode') == 'historical_db'
+    camera_sla = (service_slas.get('camera') or {}) if isinstance(service_slas, dict) else {}
+    app2_sla = (service_slas.get('app2') or {}) if isinstance(service_slas, dict) else {}
+    app3_sla = (service_slas.get('app3') or {}) if isinstance(service_slas, dict) else {}
+
     return {
         'generated_at': datetime.now().strftime('%Y-%m-%d %H:%M:%S'),
         'sim_time_range': metrics.get('sim_time_range', {}),
@@ -2098,9 +2140,9 @@ def build_mobile_ops_snapshot():
             'cvar_ms': round(float(global_metrics.get('cvar_per_ue_us', 0.0) or 0.0) / 1000.0, 3),
             'p95_ms': round(float(global_metrics.get('latency_p95_us', 0.0) or 0.0) / 1000.0, 3),
             'active_ues': int(global_metrics.get('total_active_ues', 0) or 0),
-            'active_cameras': int(global_metrics.get('total_active_cameras', 0) or 0),
-            'active_sensors': int(global_metrics.get('total_active_sensors', 0) or 0),
-            'active_vehicles': int(global_metrics.get('total_active_vehicles', 0) or 0),
+            'active_cameras': int(global_metrics.get('total_active_cameras', 0) or camera_sla.get('active', 0) or 0),
+            'active_sensors': int(global_metrics.get('total_active_sensors', 0) or app2_sla.get('active', 0) or 0),
+            'active_vehicles': int(global_metrics.get('total_active_vehicles', 0) or app3_sla.get('active', 0) or 0),
         },
         'scenario': {
             'profile': scenario_control.get('collection_event_profile', ''),
@@ -2308,6 +2350,17 @@ def index():
     
     # NOVO: Obter histórico de CVaR para gráfico
     cvar_history = get_cvar_history(50)
+    # O resumo normalizado também alimenta a primeira pintura da home; o
+    # navegador passa a atualizá-lo pelo mesmo endpoint a cada 2 segundos.
+    live_snapshot = build_live_collection_snapshot()
+    # A home não precisa carregar referências de filesystem no HTML inicial.
+    # Elas continuam disponíveis no endpoint técnico para diagnóstico.
+    home_snapshot = dict(live_snapshot or {})
+    home_snapshot.pop('run_dir', None)
+    home_snapshot.pop('database', None)
+    if isinstance(home_snapshot.get('training'), dict):
+        home_snapshot['training'] = dict(home_snapshot['training'])
+        home_snapshot['training'].pop('trace_jsonl', None)
     
     return render_template(
         'dashboard.html',
@@ -2342,6 +2395,7 @@ def index():
         service_slas=service_slas,
         resource_summary=resource_summary,
         fixed_scenario=fixed_scenario,
+        live_snapshot=home_snapshot,
     )
 
 

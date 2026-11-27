@@ -19,10 +19,8 @@ datasources:
   orgId: 1
   # <string> url
   url: http://influxdb:8086
-  # <string> database password, if used
-  password: "admin"
   # <string> database user, if used
-  user: "admin"
+  user: $INFLUXDB_ADMIN_USER
   # <string> database name, if used
   database: "influx"
   # <bool> enable/disable basic auth
@@ -36,8 +34,9 @@ datasources:
 #     graphiteVersion: "1.1"
 #     tlsAuth: false
 #     tlsAuthWithCACert: false
-#  # <string> json object of data that will be encrypted.
-#  secureJsonData:
+  # <string> json object of data that will be encrypted.
+  secureJsonData:
+    password: $INFLUXDB_ADMIN_PASSWORD
 #    tlsCACert: "..."
 #    tlsClientCert: "..."
 #    tlsClientKey: "..."

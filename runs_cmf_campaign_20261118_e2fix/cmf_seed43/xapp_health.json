@@ -1,0 +1,39 @@
+{
+  "SLICER": {
+    "status": "STOPPED",
+    "socket": "UNRESPONSIVE",
+    "socket_path": "/tmp/cmf_e2fix2_s43_sockets/slicer.sock",
+    "transport_mode": "socket",
+    "socket_required": true,
+    "pid": null,
+    "last_cycle": 1453,
+    "total_restarts": 0,
+    "last_heartbeat": "2026-11-19T16:39:05.134935"
+  },
+  "ENERGY": {
+    "status": "STOPPED",
+    "socket": "UNRESPONSIVE",
+    "socket_path": "/tmp/cmf_e2fix2_s43_sockets/energy_saver.sock",
+    "transport_mode": "socket",
+    "socket_required": true,
+    "pid": null,
+    "last_cycle": 1453,
+    "total_restarts": 0,
+    "last_heartbeat": "2026-11-19T16:39:05.134955"
+  },
+  "VEHICLE": {
+    "status": "RUNNING",
+    "pid": 2478703,
+    "last_cycle": 1453,
+    "total_restarts": 0,
+    "last_heartbeat": "2026-11-19T16:39:05.135049"
+  },
+  "TASAM_ACTUATOR": {
+    "status": "NOT_REQUIRED",
+    "pid": null,
+    "control_plane": "legacy",
+    "required": false,
+    "last_cycle": 1453,
+    "last_heartbeat": "2026-11-19T16:39:05.135056"
+  }
+}

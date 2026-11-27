@@ -20,4 +20,7 @@ done
 
 # pytest is the official collector and also executes unittest.TestCase classes.
 # Strict collection prevents an empty/malformed test file from going unnoticed.
+# Testes do braço shadow/ASGARD exigem o advisor ligado de forma determinística,
+# independente da política padrão da plataforma.
+export GREENRAN_TASAM_ADVISOR_ENABLED=1
 exec "$GREENRAN_PYTHON_BIN" -m pytest --strict --strict-config "${TEST_PATHS[@]}" -ra

@@ -1,0 +1,41 @@
+{
+  "timestamp": "2026-11-24 13:46:51",
+  "sensors": {
+    "total": 12,
+    "active": 12,
+    "connected": 12,
+    "error": 0,
+    "low_battery": 0,
+    "connectivity_modes": [
+      "5g_native",
+      "5g_redcap"
+    ],
+    "gateways": [
+      "GW-ART-01",
+      "GW-ART-02",
+      "GW-ART-03"
+    ]
+  },
+  "readings": {
+    "avg_temperature_c": 27.0,
+    "avg_humidity_percent": 70.0,
+    "avg_soil_conductivity": 0,
+    "avg_battery_percent": 100.0,
+    "avg_power_mw": 356.25
+  },
+  "network": {
+    "packet_loss_percent": 0.53,
+    "tx_packets": 43429,
+    "rx_packets": 43199,
+    "lost_packets": 230,
+    "avg_latency_ms": 1.0,
+    "avg_rssi_dbm": -88.0,
+    "network_utilization_percent": 4.73,
+    "delivery_success_percent": 99.47
+  },
+  "alerts": [],
+  "simulation": {
+    "mode": "ns3_real_sensor_ues",
+    "simulated_hour": null
+  }
+}

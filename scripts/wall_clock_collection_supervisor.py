@@ -28,6 +28,7 @@ PROCESS_SPECS = (
     # socket.  It belongs to the state-directory-scoped process tree and must
     # be drained with the simulator to avoid blocking the next dispatcher job.
     ("xapp_tasam_actuator.pid", ("xapp_tasam_actuator",)),
+    ("xapp_tasam_actuator_child.pid", ("xapp_tasam_actuator",)),
     ("ns3.pid", ("ns3.42-Energy_saving_with_cell_utilization_scenario",)),
     ("ns3_supervisor.pid", ("start_ns3_supervisor.sh",)),
     ("db_snapshot.pid", ("snapshot_sqlite_db.py",)),
@@ -93,6 +94,60 @@ def terminate_process(pid: int, *, grace_seconds: float = 8.0) -> str:
         return "kill_permission_denied"
     return "terminated_forcefully"
 
+def terminate_actuator_supervisor(pid: int, *, grace_seconds: float = 8.0) -> str:
+    children_path = Path(f"/proc/{pid}/task/{pid}/children")
+    try:
+        children = [
+            int(value)
+            for value in children_path.read_text(encoding="utf-8").split()
+            if "xapp_tasam_actuator" in command_line(int(value))
+        ]
+    except (OSError, ValueError):
+        children = []
+
+    try:
+        os.kill(pid, signal.SIGTERM)
+    except ProcessLookupError:
+        return "already_stopped"
+    except PermissionError:
+        return "permission_denied"
+
+    for child in children:
+        try:
+            os.kill(child, signal.SIGTERM)
+        except ProcessLookupError:
+            pass
+        except PermissionError:
+            return "kill_permission_denied"
+
+    deadline = time.monotonic() + grace_seconds
+    while time.monotonic() < deadline:
+        if not Path(f"/proc/{pid}").exists() and all(
+            not Path(f"/proc/{child}").exists() for child in children
+        ):
+            return "terminated_gracefully"
+        time.sleep(0.2)
+
+    forced = False
+    for child in children:
+        if Path(f"/proc/{child}").exists() and "xapp_tasam_actuator" in command_line(child):
+            try:
+                os.kill(child, signal.SIGKILL)
+                forced = True
+            except ProcessLookupError:
+                pass
+            except PermissionError:
+                return "kill_permission_denied"
+    if Path(f"/proc/{pid}").exists():
+        try:
+            os.kill(pid, signal.SIGKILL)
+            forced = True
+        except ProcessLookupError:
+            pass
+        except PermissionError:
+            return "kill_permission_denied"
+    return "terminated_forcefully" if forced else "terminated_gracefully"
+
 
 def stop_collection(
     state_dir: Path, *, keep_ric: bool, drain_rapp_before_stop: bool = False,
@@ -108,7 +163,10 @@ def stop_collection(
         pid = read_pid(pid_path)
         if pid is None or not is_expected_process(pid, state_dir, tokens):
             continue
-        results[pid_name] = terminate_process(pid)
+        if pid_name == "xapp_tasam_actuator.pid":
+            results[pid_name] = terminate_actuator_supervisor(pid)
+        else:
+            results[pid_name] = terminate_process(pid)
     if drain_rapp_before_stop and rapp_spec is not None:
         # Native evidence and the final metric are already sealed by the
         # simulator at this point.  Give the rApp a bounded interval to read

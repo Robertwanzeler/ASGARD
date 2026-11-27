@@ -1,0 +1,802 @@
+[
+  {
+    "timestamp": 1795115471,
+    "datetime": "2026-11-19T16:11:11.515770",
+    "type": "energy",
+    "policy_id": "energy_1795115471515",
+    "status": "ALLOWED",
+    "acked": false
+  },
+  {
+    "timestamp": 1795115471,
+    "datetime": "2026-11-19T16:11:11.517403",
+    "type": "slice",
+    "policy_id": "slice_1795115471516",
+    "status": "BALANCED",
+    "acked": false
+  },
+  {
+    "timestamp": 1795115511,
+    "datetime": "2026-11-19T16:11:51.638154",
+    "type": "energy",
+    "policy_id": "energy_1795115511637",
+    "status": "ALLOWED",
+    "acked": false
+  },
+  {
+    "timestamp": 1795115511,
+    "datetime": "2026-11-19T16:11:51.639537",
+    "type": "slice",
+    "policy_id": "slice_1795115511639",
+    "status": "BALANCED",
+    "acked": false
+  },
+  {
+    "timestamp": 1795115546,
+    "datetime": "2026-11-19T16:12:26.800703",
+    "type": "energy",
+    "policy_id": "energy_1795115546800",
+    "status": "ALLOWED",
+    "acked": false
+  },
+  {
+    "timestamp": 1795115546,
+    "datetime": "2026-11-19T16:12:26.803720",
+    "type": "slice",
+    "policy_id": "slice_1795115546803",
+    "status": "BALANCED",
+    "acked": false
+  },
+  {
+    "timestamp": 1795115581,
+    "datetime": "2026-11-19T16:13:01.949338",
+    "type": "energy",
+    "policy_id": "energy_1795115581943",
+    "status": "ALLOWED",
+    "acked": false
+  },
+  {
+    "timestamp": 1795115581,
+    "datetime": "2026-11-19T16:13:01.951113",
+    "type": "slice",
+    "policy_id": "slice_1795115581950",
+    "status": "BALANCED",
+    "acked": false
+  },
+  {
+    "timestamp": 1795115617,
+    "datetime": "2026-11-19T16:13:37.078188",
+    "type": "energy",
+    "policy_id": "energy_1795115617077",
+    "status": "ALLOWED",
+    "acked": false
+  },
+  {
+    "timestamp": 1795115617,
+    "datetime": "2026-11-19T16:13:37.079440",
+    "type": "slice",
+    "policy_id": "slice_1795115617079",
+    "status": "BALANCED",
+    "acked": false
+  },
+  {
+    "timestamp": 1795115662,
+    "datetime": "2026-11-19T16:14:22.176526",
+    "type": "energy",
+    "policy_id": "energy_1795115662176",
+    "status": "ALLOWED",
+    "acked": false
+  },
+  {
+    "timestamp": 1795115662,
+    "datetime": "2026-11-19T16:14:22.177575",
+    "type": "slice",
+    "policy_id": "slice_1795115662177",
+    "status": "BALANCED",
+    "acked": false
+  },
+  {
+    "timestamp": 1795115697,
+    "datetime": "2026-11-19T16:14:57.246941",
+    "type": "energy",
+    "policy_id": "energy_1795115697246",
+    "status": "ALLOWED",
+    "acked": false
+  },
+  {
+    "timestamp": 1795115697,
+    "datetime": "2026-11-19T16:14:57.247705",
+    "type": "slice",
+    "policy_id": "slice_1795115697247",
+    "status": "BALANCED",
+    "acked": false
+  },
+  {
+    "timestamp": 1795115737,
+    "datetime": "2026-11-19T16:15:37.349024",
+    "type": "energy",
+    "policy_id": "energy_1795115737348",
+    "status": "ALLOWED",
+    "acked": false
+  },
+  {
+    "timestamp": 1795115737,
+    "datetime": "2026-11-19T16:15:37.350155",
+    "type": "slice",
+    "policy_id": "slice_1795115737349",
+    "status": "BALANCED",
+    "acked": false
+  },
+  {
+    "timestamp": 1795115772,
+    "datetime": "2026-11-19T16:16:12.466214",
+    "type": "energy",
+    "policy_id": "energy_1795115772465",
+    "status": "ALLOWED",
+    "acked": false
+  },
+  {
+    "timestamp": 1795115772,
+    "datetime": "2026-11-19T16:16:12.468123",
+    "type": "slice",
+    "policy_id": "slice_1795115772467",
+    "status": "BALANCED",
+    "acked": false
+  },
+  {
+    "timestamp": 1795115802,
+    "datetime": "2026-11-19T16:16:42.568442",
+    "type": "energy",
+    "policy_id": "energy_1795115802568",
+    "status": "ALLOWED",
+    "acked": false
+  },
+  {
+    "timestamp": 1795115802,
+    "datetime": "2026-11-19T16:16:42.569806",
+    "type": "slice",
+    "policy_id": "slice_1795115802569",
+    "status": "BALANCED",
+    "acked": false
+  },
+  {
+    "timestamp": 1795115837,
+    "datetime": "2026-11-19T16:17:17.704048",
+    "type": "energy",
+    "policy_id": "energy_1795115837703",
+    "status": "ALLOWED",
+    "acked": false
+  },
+  {
+    "timestamp": 1795115837,
+    "datetime": "2026-11-19T16:17:17.705229",
+    "type": "slice",
+    "policy_id": "slice_1795115837704",
+    "status": "BALANCED",
+    "acked": false
+  },
+  {
+    "timestamp": 1795115872,
+    "datetime": "2026-11-19T16:17:52.819325",
+    "type": "energy",
+    "policy_id": "energy_1795115872818",
+    "status": "ALLOWED",
+    "acked": false
+  },
+  {
+    "timestamp": 1795115872,
+    "datetime": "2026-11-19T16:17:52.820690",
+    "type": "slice",
+    "policy_id": "slice_1795115872820",
+    "status": "BALANCED",
+    "acked": false
+  },
+  {
+    "timestamp": 1795115942,
+    "datetime": "2026-11-19T16:19:02.729497",
+    "type": "energy",
+    "policy_id": "energy_1795115942728",
+    "status": "ALLOWED",
+    "acked": false
+  },
+  {
+    "timestamp": 1795115942,
+    "datetime": "2026-11-19T16:19:02.733373",
+    "type": "slice",
+    "policy_id": "slice_1795115942732",
+    "status": "BALANCED",
+    "acked": false
+  },
+  {
+    "timestamp": 1795115982,
+    "datetime": "2026-11-19T16:19:42.855484",
+    "type": "energy",
+    "policy_id": "energy_1795115982855",
+    "status": "ALLOWED",
+    "acked": false
+  },
+  {
+    "timestamp": 1795115982,
+    "datetime": "2026-11-19T16:19:42.863122",
+    "type": "slice",
+    "policy_id": "slice_1795115982862",
+    "status": "BALANCED",
+    "acked": false
+  },
+  {
+    "timestamp": 1795116012,
+    "datetime": "2026-11-19T16:20:12.925012",
+    "type": "energy",
+    "policy_id": "energy_1795116012924",
+    "status": "ALLOWED",
+    "acked": false
+  },
+  {
+    "timestamp": 1795116012,
+    "datetime": "2026-11-19T16:20:12.926163",
+    "type": "slice",
+    "policy_id": "slice_1795116012925",
+    "status": "BALANCED",
+    "acked": false
+  },
+  {
+    "timestamp": 1795116042,
+    "datetime": "2026-11-19T16:20:42.976248",
+    "type": "energy",
+    "policy_id": "energy_1795116042976",
+    "status": "ALLOWED",
+    "acked": false
+  },
+  {
+    "timestamp": 1795116042,
+    "datetime": "2026-11-19T16:20:42.977515",
+    "type": "slice",
+    "policy_id": "slice_1795116042977",
+    "status": "BALANCED",
+    "acked": false
+  },
+  {
+    "timestamp": 1795116078,
+    "datetime": "2026-11-19T16:21:18.028378",
+    "type": "energy",
+    "policy_id": "energy_1795116078028",
+    "status": "ALLOWED",
+    "acked": false
+  },
+  {
+    "timestamp": 1795116078,
+    "datetime": "2026-11-19T16:21:18.029484",
+    "type": "slice",
+    "policy_id": "slice_1795116078029",
+    "status": "BALANCED",
+    "acked": false
+  },
+  {
+    "timestamp": 1795116108,
+    "datetime": "2026-11-19T16:21:48.079686",
+    "type": "energy",
+    "policy_id": "energy_1795116108079",
+    "status": "ALLOWED",
+    "acked": false
+  },
+  {
+    "timestamp": 1795116108,
+    "datetime": "2026-11-19T16:21:48.080434",
+    "type": "slice",
+    "policy_id": "slice_1795116108080",
+    "status": "BALANCED",
+    "acked": false
+  },
+  {
+    "timestamp": 1795116143,
+    "datetime": "2026-11-19T16:22:23.123279",
+    "type": "energy",
+    "policy_id": "energy_1795116143123",
+    "status": "ALLOWED",
+    "acked": false
+  },
+  {
+    "timestamp": 1795116143,
+    "datetime": "2026-11-19T16:22:23.124609",
+    "type": "slice",
+    "policy_id": "slice_1795116143124",
+    "status": "BALANCED",
+    "acked": false
+  },
+  {
+    "timestamp": 1795116173,
+    "datetime": "2026-11-19T16:22:53.165840",
+    "type": "energy",
+    "policy_id": "energy_1795116173165",
+    "status": "ALLOWED",
+    "acked": false
+  },
+  {
+    "timestamp": 1795116173,
+    "datetime": "2026-11-19T16:22:53.167182",
+    "type": "slice",
+    "policy_id": "slice_1795116173166",
+    "status": "BALANCED",
+    "acked": false
+  },
+  {
+    "timestamp": 1795116208,
+    "datetime": "2026-11-19T16:23:28.198567",
+    "type": "energy",
+    "policy_id": "energy_1795116208198",
+    "status": "ALLOWED",
+    "acked": false
+  },
+  {
+    "timestamp": 1795116208,
+    "datetime": "2026-11-19T16:23:28.199672",
+    "type": "slice",
+    "policy_id": "slice_1795116208199",
+    "status": "BALANCED",
+    "acked": false
+  },
+  {
+    "timestamp": 1795116238,
+    "datetime": "2026-11-19T16:23:58.259602",
+    "type": "energy",
+    "policy_id": "energy_1795116238259",
+    "status": "ALLOWED",
+    "acked": false
+  },
+  {
+    "timestamp": 1795116238,
+    "datetime": "2026-11-19T16:23:58.260663",
+    "type": "slice",
+    "policy_id": "slice_1795116238260",
+    "status": "BALANCED",
+    "acked": false
+  },
+  {
+    "timestamp": 1795116273,
+    "datetime": "2026-11-19T16:24:33.318690",
+    "type": "energy",
+    "policy_id": "energy_1795116273318",
+    "status": "ALLOWED",
+    "acked": false
+  },
+  {
+    "timestamp": 1795116273,
+    "datetime": "2026-11-19T16:24:33.319685",
+    "type": "slice",
+    "policy_id": "slice_1795116273319",
+    "status": "BALANCED",
+    "acked": false
+  },
+  {
+    "timestamp": 1795116303,
+    "datetime": "2026-11-19T16:25:03.365812",
+    "type": "energy",
+    "policy_id": "energy_1795116303365",
+    "status": "ALLOWED",
+    "acked": false
+  },
+  {
+    "timestamp": 1795116303,
+    "datetime": "2026-11-19T16:25:03.367226",
+    "type": "slice",
+    "policy_id": "slice_1795116303366",
+    "status": "BALANCED",
+    "acked": false
+  },
+  {
+    "timestamp": 1795116333,
+    "datetime": "2026-11-19T16:25:33.418047",
+    "type": "energy",
+    "policy_id": "energy_1795116333414",
+    "status": "ALLOWED",
+    "acked": false
+  },
+  {
+    "timestamp": 1795116333,
+    "datetime": "2026-11-19T16:25:33.419464",
+    "type": "slice",
+    "policy_id": "slice_1795116333419",
+    "status": "BALANCED",
+    "acked": false
+  },
+  {
+    "timestamp": 1795116368,
+    "datetime": "2026-11-19T16:26:08.471145",
+    "type": "energy",
+    "policy_id": "energy_1795116368470",
+    "status": "ALLOWED",
+    "acked": false
+  },
+  {
+    "timestamp": 1795116368,
+    "datetime": "2026-11-19T16:26:08.472310",
+    "type": "slice",
+    "policy_id": "slice_1795116368471",
+    "status": "BALANCED",
+    "acked": false
+  },
+  {
+    "timestamp": 1795116403,
+    "datetime": "2026-11-19T16:26:43.533920",
+    "type": "energy",
+    "policy_id": "energy_1795116403533",
+    "status": "ALLOWED",
+    "acked": false
+  },
+  {
+    "timestamp": 1795116403,
+    "datetime": "2026-11-19T16:26:43.542674",
+    "type": "slice",
+    "policy_id": "slice_1795116403542",
+    "status": "BALANCED",
+    "acked": false
+  },
+  {
+    "timestamp": 1795116433,
+    "datetime": "2026-11-19T16:27:13.661630",
+    "type": "energy",
+    "policy_id": "energy_1795116433661",
+    "status": "ALLOWED",
+    "acked": false
+  },
+  {
+    "timestamp": 1795116433,
+    "datetime": "2026-11-19T16:27:13.663062",
+    "type": "slice",
+    "policy_id": "slice_1795116433662",
+    "status": "BALANCED",
+    "acked": false
+  },
+  {
+    "timestamp": 1795116468,
+    "datetime": "2026-11-19T16:27:48.767536",
+    "type": "energy",
+    "policy_id": "energy_1795116468767",
+    "status": "ALLOWED",
+    "acked": false
+  },
+  {
+    "timestamp": 1795116468,
+    "datetime": "2026-11-19T16:27:48.768928",
+    "type": "slice",
+    "policy_id": "slice_1795116468768",
+    "status": "BALANCED",
+    "acked": false
+  },
+  {
+    "timestamp": 1795116498,
+    "datetime": "2026-11-19T16:28:18.842775",
+    "type": "energy",
+    "policy_id": "energy_1795116498842",
+    "status": "ALLOWED",
+    "acked": false
+  },
+  {
+    "timestamp": 1795116498,
+    "datetime": "2026-11-19T16:28:18.844232",
+    "type": "slice",
+    "policy_id": "slice_1795116498843",
+    "status": "BALANCED",
+    "acked": false
+  },
+  {
+    "timestamp": 1795116528,
+    "datetime": "2026-11-19T16:28:48.979060",
+    "type": "energy",
+    "policy_id": "energy_1795116528978",
+    "status": "ALLOWED",
+    "acked": false
+  },
+  {
+    "timestamp": 1795116528,
+    "datetime": "2026-11-19T16:28:48.991040",
+    "type": "slice",
+    "policy_id": "slice_1795116528990",
+    "status": "BALANCED",
+    "acked": false
+  },
+  {
+    "timestamp": 1795116559,
+    "datetime": "2026-11-19T16:29:19.045466",
+    "type": "energy",
+    "policy_id": "energy_1795116559045",
+    "status": "ALLOWED",
+    "acked": false
+  },
+  {
+    "timestamp": 1795116559,
+    "datetime": "2026-11-19T16:29:19.051173",
+    "type": "slice",
+    "policy_id": "slice_1795116559046",
+    "status": "BALANCED",
+    "acked": false
+  },
+  {
+    "timestamp": 1795116594,
+    "datetime": "2026-11-19T16:29:54.141119",
+    "type": "energy",
+    "policy_id": "energy_1795116594140",
+    "status": "ALLOWED",
+    "acked": false
+  },
+  {
+    "timestamp": 1795116594,
+    "datetime": "2026-11-19T16:29:54.151456",
+    "type": "slice",
+    "policy_id": "slice_1795116594149",
+    "status": "BALANCED",
+    "acked": false
+  },
+  {
+    "timestamp": 1795116624,
+    "datetime": "2026-11-19T16:30:24.216411",
+    "type": "energy",
+    "policy_id": "energy_1795116624216",
+    "status": "ALLOWED",
+    "acked": false
+  },
+  {
+    "timestamp": 1795116624,
+    "datetime": "2026-11-19T16:30:24.218154",
+    "type": "slice",
+    "policy_id": "slice_1795116624217",
+    "status": "BALANCED",
+    "acked": false
+  },
+  {
+    "timestamp": 1795116654,
+    "datetime": "2026-11-19T16:30:54.299354",
+    "type": "energy",
+    "policy_id": "energy_1795116654299",
+    "status": "ALLOWED",
+    "acked": false
+  },
+  {
+    "timestamp": 1795116654,
+    "datetime": "2026-11-19T16:30:54.300464",
+    "type": "slice",
+    "policy_id": "slice_1795116654300",
+    "status": "BALANCED",
+    "acked": false
+  },
+  {
+    "timestamp": 1795116684,
+    "datetime": "2026-11-19T16:31:24.455404",
+    "type": "energy",
+    "policy_id": "energy_1795116684454",
+    "status": "ALLOWED",
+    "acked": false
+  },
+  {
+    "timestamp": 1795116684,
+    "datetime": "2026-11-19T16:31:24.460039",
+    "type": "slice",
+    "policy_id": "slice_1795116684459",
+    "status": "BALANCED",
+    "acked": false
+  },
+  {
+    "timestamp": 1795116719,
+    "datetime": "2026-11-19T16:31:59.570167",
+    "type": "energy",
+    "policy_id": "energy_1795116719569",
+    "status": "ALLOWED",
+    "acked": false
+  },
+  {
+    "timestamp": 1795116719,
+    "datetime": "2026-11-19T16:31:59.571393",
+    "type": "slice",
+    "policy_id": "slice_1795116719571",
+    "status": "BALANCED",
+    "acked": false
+  },
+  {
+    "timestamp": 1795116749,
+    "datetime": "2026-11-19T16:32:29.688840",
+    "type": "energy",
+    "policy_id": "energy_1795116749688",
+    "status": "ALLOWED",
+    "acked": false
+  },
+  {
+    "timestamp": 1795116749,
+    "datetime": "2026-11-19T16:32:29.690561",
+    "type": "slice",
+    "policy_id": "slice_1795116749690",
+    "status": "BALANCED",
+    "acked": false
+  },
+  {
+    "timestamp": 1795116784,
+    "datetime": "2026-11-19T16:33:04.740747",
+    "type": "energy",
+    "policy_id": "energy_1795116784740",
+    "status": "ALLOWED",
+    "acked": false
+  },
+  {
+    "timestamp": 1795116784,
+    "datetime": "2026-11-19T16:33:04.741990",
+    "type": "slice",
+    "policy_id": "slice_1795116784741",
+    "status": "BALANCED",
+    "acked": false
+  },
+  {
+    "timestamp": 1795116819,
+    "datetime": "2026-11-19T16:33:39.816519",
+    "type": "energy",
+    "policy_id": "energy_1795116819816",
+    "status": "ALLOWED",
+    "acked": false
+  },
+  {
+    "timestamp": 1795116819,
+    "datetime": "2026-11-19T16:33:39.817678",
+    "type": "slice",
+    "policy_id": "slice_1795116819817",
+    "status": "BALANCED",
+    "acked": false
+  },
+  {
+    "timestamp": 1795116854,
+    "datetime": "2026-11-19T16:34:14.851792",
+    "type": "energy",
+    "policy_id": "energy_1795116854851",
+    "status": "ALLOWED",
+    "acked": false
+  },
+  {
+    "timestamp": 1795116854,
+    "datetime": "2026-11-19T16:34:14.852886",
+    "type": "slice",
+    "policy_id": "slice_1795116854852",
+    "status": "BALANCED",
+    "acked": false
+  },
+  {
+    "timestamp": 1795116884,
+    "datetime": "2026-11-19T16:34:44.886880",
+    "type": "energy",
+    "policy_id": "energy_1795116884886",
+    "status": "ALLOWED",
+    "acked": false
+  },
+  {
+    "timestamp": 1795116884,
+    "datetime": "2026-11-19T16:34:44.888278",
+    "type": "slice",
+    "policy_id": "slice_1795116884887",
+    "status": "BALANCED",
+    "acked": false
+  },
+  {
+    "timestamp": 1795116914,
+    "datetime": "2026-11-19T16:35:14.941911",
+    "type": "energy",
+    "policy_id": "energy_1795116914941",
+    "status": "ALLOWED",
+    "acked": false
+  },
+  {
+    "timestamp": 1795116914,
+    "datetime": "2026-11-19T16:35:14.943326",
+    "type": "slice",
+    "policy_id": "slice_1795116914942",
+    "status": "BALANCED",
+    "acked": false
+  },
+  {
+    "timestamp": 1795116944,
+    "datetime": "2026-11-19T16:35:44.988359",
+    "type": "energy",
+    "policy_id": "energy_1795116944988",
+    "status": "ALLOWED",
+    "acked": false
+  },
+  {
+    "timestamp": 1795116944,
+    "datetime": "2026-11-19T16:35:44.989854",
+    "type": "slice",
+    "policy_id": "slice_1795116944989",
+    "status": "BALANCED",
+    "acked": false
+  },
+  {
+    "timestamp": 1795116980,
+    "datetime": "2026-11-19T16:36:20.041773",
+    "type": "energy",
+    "policy_id": "energy_1795116980041",
+    "status": "ALLOWED",
+    "acked": false
+  },
+  {
+    "timestamp": 1795116980,
+    "datetime": "2026-11-19T16:36:20.043056",
+    "type": "slice",
+    "policy_id": "slice_1795116980042",
+    "status": "BALANCED",
+    "acked": false
+  },
+  {
+    "timestamp": 1795117020,
+    "datetime": "2026-11-19T16:37:00.095583",
+    "type": "energy",
+    "policy_id": "energy_1795117020095",
+    "status": "ALLOWED",
+    "acked": false
+  },
+  {
+    "timestamp": 1795117020,
+    "datetime": "2026-11-19T16:37:00.096723",
+    "type": "slice",
+    "policy_id": "slice_1795117020096",
+    "status": "BALANCED",
+    "acked": false
+  },
+  {
+    "timestamp": 1795117055,
+    "datetime": "2026-11-19T16:37:35.192775",
+    "type": "energy",
+    "policy_id": "energy_1795117055192",
+    "status": "ALLOWED",
+    "acked": false
+  },
+  {
+    "timestamp": 1795117055,
+    "datetime": "2026-11-19T16:37:35.200427",
+    "type": "slice",
+    "policy_id": "slice_1795117055199",
+    "status": "BALANCED",
+    "acked": false
+  },
+  {
+    "timestamp": 1795117090,
+    "datetime": "2026-11-19T16:38:10.277654",
+    "type": "energy",
+    "policy_id": "energy_1795117090277",
+    "status": "ALLOWED",
+    "acked": false
+  },
+  {
+    "timestamp": 1795117090,
+    "datetime": "2026-11-19T16:38:10.279244",
+    "type": "slice",
+    "policy_id": "slice_1795117090278",
+    "status": "BALANCED",
+    "acked": false
+  },
+  {
+    "timestamp": 1795117125,
+    "datetime": "2026-11-19T16:38:45.347328",
+    "type": "energy",
+    "policy_id": "energy_1795117125347",
+    "status": "ALLOWED",
+    "acked": false
+  },
+  {
+    "timestamp": 1795117125,
+    "datetime": "2026-11-19T16:38:45.348525",
+    "type": "slice",
+    "policy_id": "slice_1795117125348",
+    "status": "BALANCED",
+    "acked": false
+  },
+  {
+    "timestamp": 1795117155,
+    "datetime": "2026-11-19T16:39:15.474000",
+    "type": "energy",
+    "policy_id": "energy_1795117155473",
+    "status": "ALLOWED",
+    "acked": false
+  },
+  {
+    "timestamp": 1795117155,
+    "datetime": "2026-11-19T16:39:15.482859",
+    "type": "slice",
+    "policy_id": "slice_1795117155482",
+    "status": "BALANCED",
+    "acked": false
+  }
+]

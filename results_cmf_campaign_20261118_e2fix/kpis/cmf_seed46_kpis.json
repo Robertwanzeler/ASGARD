@@ -1,0 +1,89 @@
+{
+  "energy": {
+    "available": true,
+    "cells": {
+      "2": {
+        "base_j": 30772.4,
+        "base_time_s": 18.0,
+        "delta_j": 173145.6,
+        "final_j": 203918.0,
+        "final_time_s": 119.9,
+        "model_power_pct_mean": 90,
+        "n_samples_window": 12,
+        "tx_power_pct_max": 90,
+        "tx_power_pct_mean": 90,
+        "tx_power_pct_min": 90
+      },
+      "3": {
+        "base_j": 12254.6,
+        "base_time_s": 18.0,
+        "delta_j": 68395.79999999999,
+        "final_j": 80650.4,
+        "final_time_s": 119.9,
+        "model_power_pct_mean": 90,
+        "n_samples_window": 12,
+        "tx_power_pct_max": 90,
+        "tx_power_pct_mean": 90,
+        "tx_power_pct_min": 90
+      },
+      "4": {
+        "base_j": 14193.0,
+        "base_time_s": 18.0,
+        "delta_j": 77095.0,
+        "final_j": 91288.0,
+        "final_time_s": 119.9,
+        "model_power_pct_mean": 90,
+        "n_samples_window": 12,
+        "tx_power_pct_max": 90,
+        "tx_power_pct_mean": 90,
+        "tx_power_pct_min": 90
+      }
+    },
+    "reason": null,
+    "total_kj_window": 318.63640000000004
+  },
+  "label": "cmf_seed46",
+  "lake": {
+    "power": {
+      "commanded": {
+        "max": 100,
+        "mean": 65.58823529411765,
+        "min": 60,
+        "n": 34
+      },
+      "observed": {
+        "max": null,
+        "mean": null,
+        "min": null,
+        "n": 0
+      }
+    },
+    "sla": {}
+  },
+  "pdcp": {
+    "available": true,
+    "latency_ms": {
+      "max": 17.356199999999998,
+      "mean": 1.0508073904411765,
+      "median": 1.0174100000000001,
+      "min": 0.769868,
+      "n": 20400,
+      "p95": 1.2616800000000001,
+      "p99": 1.4561446999999945
+    },
+    "loss": {
+      "aggregated_pct": 0.016596270817947206,
+      "n_ues": 20,
+      "per_ue_max_pct": 0.5495044647237759,
+      "per_ue_mean_pct": 0.08839960091380447,
+      "rx_packets": 1204890,
+      "tx_packets": 1205090
+    },
+    "n_rows_window": 20400
+  },
+  "run_dir": "runs_cmf_campaign_20261118_e2fix/cmf_seed46",
+  "window_s": [
+    18.0,
+    120.0
+  ]
+}

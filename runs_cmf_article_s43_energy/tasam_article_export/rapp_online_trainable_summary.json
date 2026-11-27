@@ -1,0 +1,79 @@
+{
+  "schema": "greenran.tasam_trace_filter_summary.v1",
+  "input_jsonl": "/home/robert/orange_nuclear/runs_cmf_article_s43_energy/tasam_article_export/tasam_article_trace.jsonl",
+  "output_jsonl": "/home/robert/orange_nuclear/runs_cmf_article_s43_energy/tasam_article_export/rapp_online_trainable_trace.jsonl",
+  "profile": "rapp_online_controlled_trainable",
+  "rules": {
+    "allowed_stages": [
+      "allowed_bootstrap",
+      "allowed_recovery",
+      "allowed_stable",
+      "app2_blocked",
+      "app2_conditional",
+      "camera_blocked",
+      "camera_conditional",
+      "vehicle_blocked",
+      "vehicle_conditional"
+    ],
+    "require_valid": true,
+    "require_pdcp_real": false,
+    "require_proxy_free": false,
+    "since_ts": 1782930635,
+    "require_metrics": true,
+    "require_next_metrics": true,
+    "require_next_state": false,
+    "require_judge_feedback": false,
+    "expected_stage_decisions": {
+      "allowed_bootstrap": "ALLOWED",
+      "allowed_stable": "ALLOWED",
+      "camera_conditional": "CONDITIONAL",
+      "camera_blocked": "BLOCKED",
+      "vehicle_conditional": "CONDITIONAL",
+      "vehicle_blocked": "BLOCKED",
+      "app2_conditional": "CONDITIONAL",
+      "app2_blocked": "BLOCKED",
+      "allowed_recovery": "ALLOWED"
+    },
+    "max_p95_ms": null,
+    "max_cvar_ms": null
+  },
+  "rows_before": 206,
+  "rows_after": 0,
+  "drop_ratio": 1.0,
+  "drop_reasons": {
+    "unexpected_stage": 206
+  },
+  "stage_counts_before": {
+    "baseline_healthy": 17,
+    "camera_overload": 31,
+    "mixed_overload": 52,
+    "background_overload": 32,
+    "recovery_window": 23,
+    "camera_overload_repeat": 16,
+    "final_recovery": 35
+  },
+  "stage_counts_after": {},
+  "decision_counts_before": {
+    "ALLOWED": 39,
+    "CONDITIONAL": 46,
+    "BLOCKED": 121
+  },
+  "decision_counts_after": {},
+  "stage_purity_after": {},
+  "kept_metrics_ms": {
+    "latency_p95": {
+      "count": 0,
+      "mean": 0.0,
+      "p50": 0.0,
+      "p95": 0.0,
+      "max": 0.0
+    },
+    "cvar": {
+      "count": 0,
+      "mean": 0.0,
+      "p50": 0.0,
+      "p95": 0.0,
+      "max": 0.0
+    }
+  }
+}
