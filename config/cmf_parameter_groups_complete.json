@@ -1,0 +1,27 @@
+[
+  {
+    "groupName": "PowerAndQoS",
+    "parameters": [
+      {"changeTarget": "Cell", "parameterName": "TxPower"},
+      {"changeTarget": "Cell", "parameterName": "CellSleep"},
+      {"changeTarget": "Cell", "parameterName": "PRBAllocation"},
+      {"changeTarget": "Cell", "parameterName": "DLSymbols"},
+      {"changeTarget": "Cell", "parameterName": "PRBPriority"}
+    ]
+  },
+  {
+    "groupName": "RadioScheduling",
+    "parameters": [
+      {"changeTarget": "Cell", "parameterName": "PRBAllocation"},
+      {"changeTarget": "Cell", "parameterName": "DLSymbols"},
+      {"changeTarget": "Cell", "parameterName": "PRBPriority"}
+    ]
+  },
+  {
+    "groupName": "EnergyControl",
+    "parameters": [
+      {"changeTarget": "Cell", "parameterName": "TxPower"},
+      {"changeTarget": "Cell", "parameterName": "CellSleep"}
+    ]
+  }
+]

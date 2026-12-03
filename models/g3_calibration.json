@@ -1,0 +1,567 @@
+{
+  "schema": "asgard.g3_calibration.v1",
+  "sim_time_s": 120,
+  "selection_seeds": [
+    19762,
+    190373
+  ],
+  "selected_label": "c0_offline",
+  "source_checkpoint": "/home/robert/orange_nuclear/models/tasam/tasam_c0_offline.pt",
+  "selected_checkpoint": "/home/robert/orange_nuclear/models/tasam_selected.pt",
+  "tasam_ckpt_sha256": "293b05a182d518559a0a3291d8d72bcb205f287dc3fe5cde82fcb671b93ae70a",
+  "armd_ckpt_sha256": "c82ec248000cc535455699db203c755d110a4d6c3a5e8d106f9f024efd5c93e0",
+  "shadow_ckpt_sha256": "b3f8b76829b3dd459d3044fe226bfdfa1ff6c399755a22f35d068bf1b06682f6",
+  "candidates": [
+    {
+      "label": "c0_offline",
+      "ckpt_path": "/home/robert/orange_nuclear/models/tasam/tasam_c0_offline.pt",
+      "ckpt_sha256": "293b05a182d518559a0a3291d8d72bcb205f287dc3fe5cde82fcb671b93ae70a",
+      "mean_cam_sla_met_rate": 1.0,
+      "mean_sensor_delivery": 0.9998,
+      "mean_energy_savings_pct": -0.01,
+      "mean_gate_fallback_rate": 0.0033,
+      "mean_switch_rate": 0.0016,
+      "mean_ping_pong_rate": 0.0,
+      "mean_j_real": -1.20867,
+      "max_cam_p95_ms": 31.101
+    },
+    {
+      "label": "round1",
+      "ckpt_path": "/home/robert/orange_nuclear/models/tasam/tasam_round1.pt",
+      "ckpt_sha256": "656af433d95b3d6830a5e7e9bfda7a4f8fe6f4c6ff2ed572fd9df239eedcaee3",
+      "mean_cam_sla_met_rate": 1.0,
+      "mean_sensor_delivery": 0.9998,
+      "mean_energy_savings_pct": -0.01,
+      "mean_gate_fallback_rate": 0.0033,
+      "mean_switch_rate": 0.0016,
+      "mean_ping_pong_rate": 0.0,
+      "mean_j_real": -1.20867,
+      "max_cam_p95_ms": 31.101
+    },
+    {
+      "label": "round2",
+      "ckpt_path": "/home/robert/orange_nuclear/models/tasam/tasam_round2.pt",
+      "ckpt_sha256": "39c62747a06c7a9038afb86310cd4556521d3f93cf5552d4f930aef4ac3e0197",
+      "mean_cam_sla_met_rate": 1.0,
+      "mean_sensor_delivery": 0.9998,
+      "mean_energy_savings_pct": -0.01,
+      "mean_gate_fallback_rate": 0.0033,
+      "mean_switch_rate": 0.0016,
+      "mean_ping_pong_rate": 0.0,
+      "mean_j_real": -1.20867,
+      "max_cam_p95_ms": 31.101
+    }
+  ],
+  "runs": [
+    {
+      "arm_id": "A3",
+      "seed": 19762,
+      "slot_id": "slot-2",
+      "run_dir": "/home/robert/orange_nuclear/runs/g3_selection_v3/round1_seed19762",
+      "status": "OK",
+      "wall_time_sec": 2426.075,
+      "perf_csv": "/home/robert/orange_nuclear/runs/g3_selection_v3/round1_seed19762/ns3_energy/AsgardPerfStream1s.csv",
+      "perf_sha256": "576a0ec94ab0a422288b8f0b0b252e0e26b129958e4d583acd24bbb2201244ea",
+      "ledger_sha256": "2df3e083f0e507aa2f955f48157a1443f8cb7d570ca668c06982dc59cad813e9",
+      "events_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "gate_sha256": "abae7e613144f1b8bf1189c28b1d9c6b81dc5663cda60039347e8b90d0ef2d8f",
+      "tasam_sha256": "523e5528c74bf4e3250622f9659cf30509aae656c728a47d45ae0ec9e190b863",
+      "truth_sha256": "5d556a6ab1b823d74c8d8e471a69d6011c459411e8d3cda8d99176417cc2a66c",
+      "truth_summary": {
+        "total_cell_windows": 360,
+        "truth_counts": {
+          "direct": 0,
+          "indirect": 4,
+          "implicit": 63
+        }
+      },
+      "cmf_metrics": {
+        "direct": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "truth_positives": 0,
+          "pred_positives": 0
+        },
+        "indirect": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 4,
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "truth_positives": 4,
+          "pred_positives": 0
+        },
+        "implicit": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 63,
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "truth_positives": 63,
+          "pred_positives": 0
+        }
+      },
+      "candidate_label": "round1",
+      "ckpt_path": "/home/robert/orange_nuclear/models/tasam/tasam_round1.pt",
+      "ckpt_sha256": "656af433d95b3d6830a5e7e9bfda7a4f8fe6f4c6ff2ed572fd9df239eedcaee3",
+      "metrics": {
+        "post_warmup_windows": 102,
+        "cam_sla_met_rate": 1.0,
+        "sensor_delivery_mean": 0.9998,
+        "post_warmup_energy_j": 349479.33,
+        "b0_energy_j": 349479.33,
+        "energy_savings_pct": 0.0,
+        "max_cam_p95_ms": 30.789,
+        "gate_fallback_rate": 0.0033,
+        "switch_rate": 0.0,
+        "ping_pong_rate": 0.0,
+        "inference_wall_p95_ms": 8.0126,
+        "j_real": -1.19952,
+        "gate_summary": {
+          "total_candidate_evals": 1277,
+          "admitted_candidates": 1274,
+          "blocked_candidates": 3,
+          "block_rate": 0.0023,
+          "blocked_sla_risk": 3,
+          "blocked_fault": 0,
+          "blocked_timeout": 0,
+          "mean_safe_conservative_vetoes": 0,
+          "steps_with_fail_closed_fallback": 1,
+          "fallback_next_step_sla_ok": 1,
+          "fallback_next_step_sla_total": 1
+        }
+      }
+    },
+    {
+      "arm_id": "A3",
+      "seed": 19762,
+      "slot_id": "slot-4",
+      "run_dir": "/home/robert/orange_nuclear/runs/g3_selection_v3/round2_seed19762",
+      "status": "OK",
+      "wall_time_sec": 2437.512,
+      "perf_csv": "/home/robert/orange_nuclear/runs/g3_selection_v3/round2_seed19762/ns3_energy/AsgardPerfStream1s.csv",
+      "perf_sha256": "576a0ec94ab0a422288b8f0b0b252e0e26b129958e4d583acd24bbb2201244ea",
+      "ledger_sha256": "2df3e083f0e507aa2f955f48157a1443f8cb7d570ca668c06982dc59cad813e9",
+      "events_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "gate_sha256": "abae7e613144f1b8bf1189c28b1d9c6b81dc5663cda60039347e8b90d0ef2d8f",
+      "tasam_sha256": "523e5528c74bf4e3250622f9659cf30509aae656c728a47d45ae0ec9e190b863",
+      "truth_sha256": "5d556a6ab1b823d74c8d8e471a69d6011c459411e8d3cda8d99176417cc2a66c",
+      "truth_summary": {
+        "total_cell_windows": 360,
+        "truth_counts": {
+          "direct": 0,
+          "indirect": 4,
+          "implicit": 63
+        }
+      },
+      "cmf_metrics": {
+        "direct": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "truth_positives": 0,
+          "pred_positives": 0
+        },
+        "indirect": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 4,
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "truth_positives": 4,
+          "pred_positives": 0
+        },
+        "implicit": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 63,
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "truth_positives": 63,
+          "pred_positives": 0
+        }
+      },
+      "candidate_label": "round2",
+      "ckpt_path": "/home/robert/orange_nuclear/models/tasam/tasam_round2.pt",
+      "ckpt_sha256": "39c62747a06c7a9038afb86310cd4556521d3f93cf5552d4f930aef4ac3e0197",
+      "metrics": {
+        "post_warmup_windows": 102,
+        "cam_sla_met_rate": 1.0,
+        "sensor_delivery_mean": 0.9998,
+        "post_warmup_energy_j": 349479.33,
+        "b0_energy_j": 349479.33,
+        "energy_savings_pct": 0.0,
+        "max_cam_p95_ms": 30.789,
+        "gate_fallback_rate": 0.0033,
+        "switch_rate": 0.0,
+        "ping_pong_rate": 0.0,
+        "inference_wall_p95_ms": 8.1233,
+        "j_real": -1.19952,
+        "gate_summary": {
+          "total_candidate_evals": 1277,
+          "admitted_candidates": 1274,
+          "blocked_candidates": 3,
+          "block_rate": 0.0023,
+          "blocked_sla_risk": 3,
+          "blocked_fault": 0,
+          "blocked_timeout": 0,
+          "mean_safe_conservative_vetoes": 0,
+          "steps_with_fail_closed_fallback": 1,
+          "fallback_next_step_sla_ok": 1,
+          "fallback_next_step_sla_total": 1
+        }
+      }
+    },
+    {
+      "arm_id": "A3",
+      "seed": 19762,
+      "slot_id": "slot-0",
+      "run_dir": "/home/robert/orange_nuclear/runs/g3_selection_v3/c0_offline_seed19762",
+      "status": "OK",
+      "wall_time_sec": 2442.246,
+      "perf_csv": "/home/robert/orange_nuclear/runs/g3_selection_v3/c0_offline_seed19762/ns3_energy/AsgardPerfStream1s.csv",
+      "perf_sha256": "576a0ec94ab0a422288b8f0b0b252e0e26b129958e4d583acd24bbb2201244ea",
+      "ledger_sha256": "2df3e083f0e507aa2f955f48157a1443f8cb7d570ca668c06982dc59cad813e9",
+      "events_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "gate_sha256": "abae7e613144f1b8bf1189c28b1d9c6b81dc5663cda60039347e8b90d0ef2d8f",
+      "tasam_sha256": "523e5528c74bf4e3250622f9659cf30509aae656c728a47d45ae0ec9e190b863",
+      "truth_sha256": "5d556a6ab1b823d74c8d8e471a69d6011c459411e8d3cda8d99176417cc2a66c",
+      "truth_summary": {
+        "total_cell_windows": 360,
+        "truth_counts": {
+          "direct": 0,
+          "indirect": 4,
+          "implicit": 63
+        }
+      },
+      "cmf_metrics": {
+        "direct": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "truth_positives": 0,
+          "pred_positives": 0
+        },
+        "indirect": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 4,
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "truth_positives": 4,
+          "pred_positives": 0
+        },
+        "implicit": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 63,
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "truth_positives": 63,
+          "pred_positives": 0
+        }
+      },
+      "candidate_label": "c0_offline",
+      "ckpt_path": "/home/robert/orange_nuclear/models/tasam/tasam_c0_offline.pt",
+      "ckpt_sha256": "293b05a182d518559a0a3291d8d72bcb205f287dc3fe5cde82fcb671b93ae70a",
+      "metrics": {
+        "post_warmup_windows": 102,
+        "cam_sla_met_rate": 1.0,
+        "sensor_delivery_mean": 0.9998,
+        "post_warmup_energy_j": 349479.33,
+        "b0_energy_j": 349479.33,
+        "energy_savings_pct": 0.0,
+        "max_cam_p95_ms": 30.789,
+        "gate_fallback_rate": 0.0033,
+        "switch_rate": 0.0,
+        "ping_pong_rate": 0.0,
+        "inference_wall_p95_ms": 8.9996,
+        "j_real": -1.19952,
+        "gate_summary": {
+          "total_candidate_evals": 1277,
+          "admitted_candidates": 1274,
+          "blocked_candidates": 3,
+          "block_rate": 0.0023,
+          "blocked_sla_risk": 3,
+          "blocked_fault": 0,
+          "blocked_timeout": 0,
+          "mean_safe_conservative_vetoes": 0,
+          "steps_with_fail_closed_fallback": 1,
+          "fallback_next_step_sla_ok": 1,
+          "fallback_next_step_sla_total": 1
+        }
+      }
+    },
+    {
+      "arm_id": "A3",
+      "seed": 190373,
+      "slot_id": "slot-5",
+      "run_dir": "/home/robert/orange_nuclear/runs/g3_selection_v3/round2_seed190373",
+      "status": "OK",
+      "wall_time_sec": 2444.825,
+      "perf_csv": "/home/robert/orange_nuclear/runs/g3_selection_v3/round2_seed190373/ns3_energy/AsgardPerfStream1s.csv",
+      "perf_sha256": "12a993c8368b646dea700a04846500780a2d2285f593ff773486f8475a1e17f8",
+      "ledger_sha256": "f71a0e03f8fe5c6af72ff739165dadd5c131ccf99060a0e4a70cf08d7769cab2",
+      "events_sha256": "5c7c51461d2f474afb8d147576c6eaedce68fe69e6a2fb4f25ef9806ad1c136f",
+      "gate_sha256": "9163bb1062eb70f5b4fa2910a19ae2d2dbe6a7d31524f0ca1c4278480d3fc3e9",
+      "tasam_sha256": "90c394092a0c43b34d3541b40a21477eeef7242479660f9e351b09d337951933",
+      "truth_sha256": "5a78455156f8ef8df231b6728e61ae39ff61ec99dfa916b1269aad94642cbfcc",
+      "truth_summary": {
+        "total_cell_windows": 360,
+        "truth_counts": {
+          "direct": 0,
+          "indirect": 4,
+          "implicit": 66
+        }
+      },
+      "cmf_metrics": {
+        "direct": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "truth_positives": 0,
+          "pred_positives": 0
+        },
+        "indirect": {
+          "tp": 0,
+          "fp": 4,
+          "fn": 4,
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "truth_positives": 4,
+          "pred_positives": 4
+        },
+        "implicit": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 66,
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "truth_positives": 66,
+          "pred_positives": 0
+        }
+      },
+      "candidate_label": "round2",
+      "ckpt_path": "/home/robert/orange_nuclear/models/tasam/tasam_round2.pt",
+      "ckpt_sha256": "39c62747a06c7a9038afb86310cd4556521d3f93cf5552d4f930aef4ac3e0197",
+      "metrics": {
+        "post_warmup_windows": 102,
+        "cam_sla_met_rate": 1.0,
+        "sensor_delivery_mean": 0.9998,
+        "post_warmup_energy_j": 354813.27,
+        "b0_energy_j": 354768.27,
+        "energy_savings_pct": -0.01,
+        "max_cam_p95_ms": 31.101,
+        "gate_fallback_rate": 0.0033,
+        "switch_rate": 0.0033,
+        "ping_pong_rate": 0.0,
+        "inference_wall_p95_ms": 7.8417,
+        "j_real": -1.21782,
+        "gate_summary": {
+          "total_candidate_evals": 1384,
+          "admitted_candidates": 1379,
+          "blocked_candidates": 5,
+          "block_rate": 0.0036,
+          "blocked_sla_risk": 5,
+          "blocked_fault": 0,
+          "blocked_timeout": 0,
+          "mean_safe_conservative_vetoes": 0,
+          "steps_with_fail_closed_fallback": 1,
+          "fallback_next_step_sla_ok": 1,
+          "fallback_next_step_sla_total": 1
+        }
+      }
+    },
+    {
+      "arm_id": "A3",
+      "seed": 190373,
+      "slot_id": "slot-3",
+      "run_dir": "/home/robert/orange_nuclear/runs/g3_selection_v3/round1_seed190373",
+      "status": "OK",
+      "wall_time_sec": 2445.155,
+      "perf_csv": "/home/robert/orange_nuclear/runs/g3_selection_v3/round1_seed190373/ns3_energy/AsgardPerfStream1s.csv",
+      "perf_sha256": "12a993c8368b646dea700a04846500780a2d2285f593ff773486f8475a1e17f8",
+      "ledger_sha256": "f71a0e03f8fe5c6af72ff739165dadd5c131ccf99060a0e4a70cf08d7769cab2",
+      "events_sha256": "5c7c51461d2f474afb8d147576c6eaedce68fe69e6a2fb4f25ef9806ad1c136f",
+      "gate_sha256": "9163bb1062eb70f5b4fa2910a19ae2d2dbe6a7d31524f0ca1c4278480d3fc3e9",
+      "tasam_sha256": "90c394092a0c43b34d3541b40a21477eeef7242479660f9e351b09d337951933",
+      "truth_sha256": "5a78455156f8ef8df231b6728e61ae39ff61ec99dfa916b1269aad94642cbfcc",
+      "truth_summary": {
+        "total_cell_windows": 360,
+        "truth_counts": {
+          "direct": 0,
+          "indirect": 4,
+          "implicit": 66
+        }
+      },
+      "cmf_metrics": {
+        "direct": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "truth_positives": 0,
+          "pred_positives": 0
+        },
+        "indirect": {
+          "tp": 0,
+          "fp": 4,
+          "fn": 4,
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "truth_positives": 4,
+          "pred_positives": 4
+        },
+        "implicit": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 66,
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "truth_positives": 66,
+          "pred_positives": 0
+        }
+      },
+      "candidate_label": "round1",
+      "ckpt_path": "/home/robert/orange_nuclear/models/tasam/tasam_round1.pt",
+      "ckpt_sha256": "656af433d95b3d6830a5e7e9bfda7a4f8fe6f4c6ff2ed572fd9df239eedcaee3",
+      "metrics": {
+        "post_warmup_windows": 102,
+        "cam_sla_met_rate": 1.0,
+        "sensor_delivery_mean": 0.9998,
+        "post_warmup_energy_j": 354813.27,
+        "b0_energy_j": 354768.27,
+        "energy_savings_pct": -0.01,
+        "max_cam_p95_ms": 31.101,
+        "gate_fallback_rate": 0.0033,
+        "switch_rate": 0.0033,
+        "ping_pong_rate": 0.0,
+        "inference_wall_p95_ms": 8.3035,
+        "j_real": -1.21782,
+        "gate_summary": {
+          "total_candidate_evals": 1384,
+          "admitted_candidates": 1379,
+          "blocked_candidates": 5,
+          "block_rate": 0.0036,
+          "blocked_sla_risk": 5,
+          "blocked_fault": 0,
+          "blocked_timeout": 0,
+          "mean_safe_conservative_vetoes": 0,
+          "steps_with_fail_closed_fallback": 1,
+          "fallback_next_step_sla_ok": 1,
+          "fallback_next_step_sla_total": 1
+        }
+      }
+    },
+    {
+      "arm_id": "A3",
+      "seed": 190373,
+      "slot_id": "slot-1",
+      "run_dir": "/home/robert/orange_nuclear/runs/g3_selection_v3/c0_offline_seed190373",
+      "status": "OK",
+      "wall_time_sec": 2445.246,
+      "perf_csv": "/home/robert/orange_nuclear/runs/g3_selection_v3/c0_offline_seed190373/ns3_energy/AsgardPerfStream1s.csv",
+      "perf_sha256": "12a993c8368b646dea700a04846500780a2d2285f593ff773486f8475a1e17f8",
+      "ledger_sha256": "f71a0e03f8fe5c6af72ff739165dadd5c131ccf99060a0e4a70cf08d7769cab2",
+      "events_sha256": "5c7c51461d2f474afb8d147576c6eaedce68fe69e6a2fb4f25ef9806ad1c136f",
+      "gate_sha256": "9163bb1062eb70f5b4fa2910a19ae2d2dbe6a7d31524f0ca1c4278480d3fc3e9",
+      "tasam_sha256": "90c394092a0c43b34d3541b40a21477eeef7242479660f9e351b09d337951933",
+      "truth_sha256": "5a78455156f8ef8df231b6728e61ae39ff61ec99dfa916b1269aad94642cbfcc",
+      "truth_summary": {
+        "total_cell_windows": 360,
+        "truth_counts": {
+          "direct": 0,
+          "indirect": 4,
+          "implicit": 66
+        }
+      },
+      "cmf_metrics": {
+        "direct": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "truth_positives": 0,
+          "pred_positives": 0
+        },
+        "indirect": {
+          "tp": 0,
+          "fp": 4,
+          "fn": 4,
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "truth_positives": 4,
+          "pred_positives": 4
+        },
+        "implicit": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 66,
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "truth_positives": 66,
+          "pred_positives": 0
+        }
+      },
+      "candidate_label": "c0_offline",
+      "ckpt_path": "/home/robert/orange_nuclear/models/tasam/tasam_c0_offline.pt",
+      "ckpt_sha256": "293b05a182d518559a0a3291d8d72bcb205f287dc3fe5cde82fcb671b93ae70a",
+      "metrics": {
+        "post_warmup_windows": 102,
+        "cam_sla_met_rate": 1.0,
+        "sensor_delivery_mean": 0.9998,
+        "post_warmup_energy_j": 354813.27,
+        "b0_energy_j": 354768.27,
+        "energy_savings_pct": -0.01,
+        "max_cam_p95_ms": 31.101,
+        "gate_fallback_rate": 0.0033,
+        "switch_rate": 0.0033,
+        "ping_pong_rate": 0.0,
+        "inference_wall_p95_ms": 8.4309,
+        "j_real": -1.21782,
+        "gate_summary": {
+          "total_candidate_evals": 1384,
+          "admitted_candidates": 1379,
+          "blocked_candidates": 5,
+          "block_rate": 0.0036,
+          "blocked_sla_risk": 5,
+          "blocked_fault": 0,
+          "blocked_timeout": 0,
+          "mean_safe_conservative_vetoes": 0,
+          "steps_with_fail_closed_fallback": 1,
+          "fallback_next_step_sla_ok": 1,
+          "fallback_next_step_sla_total": 1
+        }
+      }
+    }
+  ]
+}

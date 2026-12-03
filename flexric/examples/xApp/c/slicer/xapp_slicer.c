@@ -41,6 +41,7 @@
 #include <sys/wait.h>
 #include <sys/time.h>
 #include <sys/socket.h>
+#include <sys/stat.h>
 #include <sys/un.h>
 
 /*******************************************************************************
@@ -59,6 +60,48 @@ static uint64_t get_max_runtime_seconds(void)
         return 0;
     }
     return (uint64_t)value;
+}
+
+static const char* slicer_state_dir(void)
+{
+    const char* configured = getenv("GREENRAN_STATE_DIR");
+    return (configured && configured[0]) ? configured : "/tmp";
+}
+
+static const char* slicer_metrics_path(void)
+{
+    static char buf[512];
+    const char* configured = getenv("GREENRAN_SLICER_METRICS_PATH");
+    if (configured && configured[0]) return configured;
+    snprintf(buf, sizeof(buf), "%s/xapp_metrics/metrics.json", slicer_state_dir());
+    return buf;
+}
+
+static const char* slicer_intent_path(void)
+{
+    static char buf[512];
+    const char* configured = getenv("GREENRAN_SLICER_INTENT_PATH");
+    if (configured && configured[0]) return configured;
+    snprintf(buf, sizeof(buf), "%s/xapp_intents/slicer.txt", slicer_state_dir());
+    return buf;
+}
+
+static void slicer_ensure_parent_dir(const char* filepath)
+{
+    if (!filepath || !filepath[0]) return;
+    char tmp[512];
+    snprintf(tmp, sizeof(tmp), "%s", filepath);
+    char* slash = strrchr(tmp, '/');
+    if (!slash) return;
+    *slash = '\0';
+    for (char* p = tmp + 1; *p; ++p) {
+        if (*p == '/') {
+            *p = '\0';
+            mkdir(tmp, 0775);
+            *p = '/';
+        }
+    }
+    if (tmp[0]) mkdir(tmp, 0775);
 }
 
 /*******************************************************************************
@@ -143,8 +186,16 @@ static int g_sockfd = -1;
 
 static const char* slicer_socket_path(void)
 {
+    static char buf[108];
     const char* configured = getenv("GREENRAN_SLICER_SOCKET_PATH");
-    return (configured && configured[0]) ? configured : SLICER_SOCKET_PATH;
+    if (configured && configured[0]) return configured;
+    const char* sock_dir = getenv("GREENRAN_SOCKET_DIR");
+    if (sock_dir && sock_dir[0]) {
+        snprintf(buf, sizeof(buf), "%s/slicer.sock", sock_dir);
+        return buf;
+    }
+    snprintf(buf, sizeof(buf), "%s/sockets/slicer.sock", slicer_state_dir());
+    return buf;
 }
 
 static int init_socket(void)
@@ -159,6 +210,7 @@ static int init_socket(void)
     memset(&addr, 0, sizeof(addr));
     addr.sun_family = AF_UNIX;
     const char* socket_path = slicer_socket_path();
+    slicer_ensure_parent_dir(socket_path);
     strncpy(addr.sun_path, socket_path, sizeof(addr.sun_path) - 1);
 
     unlink(socket_path);
@@ -294,10 +346,11 @@ static void write_intent_to_file(slicer_state_e state, slicer_action_e action, d
 
 static void init_intent_file(void)
 {
-    system("mkdir -p /tmp/xapp_intents");
-    g_xapp_state.intent_file = fopen(INTENT_FILE_PATH, "w");
+    const char* intent_path = slicer_intent_path();
+    slicer_ensure_parent_dir(intent_path);
+    g_xapp_state.intent_file = fopen(intent_path, "w");
     if (!g_xapp_state.intent_file) {
-        fprintf(stderr, "[XAPP-SLICER] WRN: Não foi possível criar %s\n", INTENT_FILE_PATH);
+        fprintf(stderr, "[XAPP-SLICER] WRN: Não foi possível criar %s\n", intent_path);
     }
 }
 
@@ -461,7 +514,7 @@ static void* json_monitor_thread(void* arg)
         int active_cam = 0;
         int critical_cam = 0;
         
-        int ret = parse_json_file(METRICS_FILE_PATH, &worst_lat, &p95_lat, &active_cam, &critical_cam);
+        int ret = parse_json_file(slicer_metrics_path(), &worst_lat, &p95_lat, &active_cam, &critical_cam);
         
         if (ret == 0) {
             pthread_mutex_lock(&g_mtx);
@@ -560,7 +613,7 @@ int main(int argc, char* argv[])
         return 1;
     }
     
-    system("mkdir -p /tmp/xapp_metrics");
+    slicer_ensure_parent_dir(slicer_metrics_path());
     
     pthread_t json_thread, socket_thread;
     if (pthread_create(&json_thread, NULL, json_monitor_thread, NULL) != 0) {

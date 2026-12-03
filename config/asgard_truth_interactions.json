@@ -1,0 +1,42 @@
+{
+  "schema": "asgard.truth_interactions.v1",
+  "kpis": {
+    "CameraThroughput": {
+      "better_direction": 1,
+      "parameters": {
+        "TxPower": 1,
+        "CellSleep": -1,
+        "PRBAllocation": 1,
+        "DLSymbols": 1,
+        "PRBPriority": 1
+      }
+    },
+    "CameraP95Latency": {
+      "better_direction": -1,
+      "parameters": {
+        "TxPower": -1,
+        "CellSleep": 1,
+        "PRBAllocation": -1,
+        "DLSymbols": -1,
+        "PRBPriority": -1
+      }
+    },
+    "PRBUtilization": {
+      "better_direction": 0,
+      "parameters": {
+        "PRBAllocation": 1,
+        "DLSymbols": 1,
+        "TxPower": -1,
+        "CellSleep": -1
+      }
+    },
+    "Energy": {
+      "better_direction": -1,
+      "parameters": {
+        "TxPower": 1,
+        "CellSleep": -1,
+        "DLSymbols": 1
+      }
+    }
+  }
+}

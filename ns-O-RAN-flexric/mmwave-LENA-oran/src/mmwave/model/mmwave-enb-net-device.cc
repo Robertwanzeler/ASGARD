@@ -870,6 +870,11 @@ MmWaveEnbNetDevice::SetTasamTxPowerPercent(uint16_t targetCellId, uint16_t power
         {
           energy->SetCellOff(true);
         }
+      Ptr<MmWaveRadioEnergyModelEnb> causalEnergy = GetRadioEnergyModel ();
+      if (causalEnergy != nullptr)
+        {
+          causalEnergy->SetCellOff(true);
+        }
       m_tasamTxPowerPercent = 0;
     }
   else
@@ -882,7 +887,24 @@ MmWaveEnbNetDevice::SetTasamTxPowerPercent(uint16_t targetCellId, uint16_t power
         {
           energy->SetCellOff(false);
         }
+      Ptr<MmWaveRadioEnergyModelEnb> causalEnergy = GetRadioEnergyModel ();
+      if (causalEnergy != nullptr)
+        {
+          causalEnergy->SetCellOff(false);
+        }
       m_tasamTxPowerPercent = powerPercent;
+    }
+  for (const auto& carrier : m_ccMap)
+    {
+      Ptr<MmWaveComponentCarrierEnb> ccEnb =
+          DynamicCast<MmWaveComponentCarrierEnb>(carrier.second);
+      Ptr<MmWaveFlexTtiMacScheduler> scheduler =
+          ccEnb == nullptr ? nullptr
+                           : DynamicCast<MmWaveFlexTtiMacScheduler>(ccEnb->GetMacScheduler());
+      if (scheduler != nullptr)
+        {
+          scheduler->SetCellSleepMode(powerPercent == 0);
+        }
     }
   m_tasamPowerTransaction = transactionId;
   m_tasamPowerExpiry = transactionId > 0

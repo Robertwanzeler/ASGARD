@@ -52,6 +52,7 @@
 #include <sys/wait.h>
 #include <sys/time.h>
 #include <sys/socket.h>
+#include <sys/stat.h>
 #include <sys/un.h>
 
 /*******************************************************************************
@@ -80,10 +81,60 @@ static uint64_t get_max_runtime_seconds(void)
 #define STATUS_FILE_PATH            "/tmp/xapp_intents/energy_saver.txt"
 #define SOCKET_FILE_PATH            "energy_saver.sock"
 
+static const char* state_dir_or_tmp(void)
+{
+    const char* configured = getenv("GREENRAN_STATE_DIR");
+    return (configured && configured[0]) ? configured : "/tmp";
+}
+
+static const char* energy_command_path(void)
+{
+    static char buf[512];
+    const char* configured = getenv("GREENRAN_ENERGY_COMMAND_PATH");
+    if (configured && configured[0]) return configured;
+    snprintf(buf, sizeof(buf), "%s/xapp_intents/energy_command.json", state_dir_or_tmp());
+    return buf;
+}
+
+static const char* energy_status_path(void)
+{
+    static char buf[512];
+    const char* configured = getenv("GREENRAN_ENERGY_STATUS_PATH");
+    if (configured && configured[0]) return configured;
+    snprintf(buf, sizeof(buf), "%s/xapp_intents/energy_saver.txt", state_dir_or_tmp());
+    return buf;
+}
+
 static const char* energy_socket_path(void)
 {
+    static char buf[108];
     const char* configured = getenv("GREENRAN_ENERGY_SOCKET_PATH");
-    return (configured && configured[0]) ? configured : SOCKET_FILE_PATH;
+    if (configured && configured[0]) return configured;
+    const char* sock_dir = getenv("GREENRAN_SOCKET_DIR");
+    if (sock_dir && sock_dir[0]) {
+        snprintf(buf, sizeof(buf), "%s/energy_saver.sock", sock_dir);
+        return buf;
+    }
+    snprintf(buf, sizeof(buf), "%s/sockets/energy_saver.sock", state_dir_or_tmp());
+    return buf;
+}
+
+static void ensure_parent_dir(const char* filepath)
+{
+    if (!filepath || !filepath[0]) return;
+    char tmp[512];
+    snprintf(tmp, sizeof(tmp), "%s", filepath);
+    char* slash = strrchr(tmp, '/');
+    if (!slash) return;
+    *slash = '\0';
+    for (char* p = tmp + 1; *p; ++p) {
+        if (*p == '/') {
+            *p = '\0';
+            mkdir(tmp, 0775);
+            *p = '/';
+        }
+    }
+    if (tmp[0]) mkdir(tmp, 0775);
 }
 #define COMMAND_POLL_INTERVAL_MS    200     // 200ms polling para comandos
 #define DEFAULT_TTL_SECONDS         5       // Watchdog timeout
@@ -176,6 +227,7 @@ static int init_socket(void)
     memset(&addr, 0, sizeof(addr));
     addr.sun_family = AF_UNIX;
     const char* socket_path = energy_socket_path();
+    ensure_parent_dir(socket_path);
     strncpy(addr.sun_path, socket_path, sizeof(addr.sun_path) - 1);
 
     unlink(socket_path);
@@ -925,10 +977,11 @@ static void write_status_file(void)
 
 static void init_status_file(void)
 {
-    system("mkdir -p /tmp/xapp_intents");
-    g_xapp_state.status_file = fopen(STATUS_FILE_PATH, "w");
+    const char* status_path = energy_status_path();
+    ensure_parent_dir(status_path);
+    g_xapp_state.status_file = fopen(status_path, "w");
     if (!g_xapp_state.status_file) {
-        fprintf(stderr, "[XAPP-ENERGY] WRN: Não foi possível criar %s\n", STATUS_FILE_PATH);
+        fprintf(stderr, "[XAPP-ENERGY] WRN: Não foi possível criar %s\n", status_path);
     }
 }
 
@@ -985,8 +1038,7 @@ int main(int argc, char* argv[])
     }
     
     init_status_file();
-    
-    system("mkdir -p /tmp/xapp_intents");
+    ensure_parent_dir(energy_command_path());
     
     // Criar thread de monitoramento de comandos
     pthread_t cmd_thread;

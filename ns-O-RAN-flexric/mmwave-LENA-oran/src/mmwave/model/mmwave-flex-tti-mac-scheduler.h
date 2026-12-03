@@ -97,6 +97,8 @@ class MmWaveFlexTtiMacScheduler : public MmWaveMacScheduler
     bool CommitTasamPolicy(uint64_t transactionId, uint16_t expectedUes, uint32_t ttlMs,
                            uint16_t maxDiscretionaryDlSymbolsBp = 10000);
     void ClearTasamPolicy(void);
+    void SetCellSleepMode(bool sleeping);
+    bool IsCellSleepMode(void) const;
     bool IsTasamPolicyActive(void) const;
     uint64_t GetActiveTasamTransaction(void) const;
     uint16_t GetActiveTasamUeCount(void) const;
@@ -436,6 +438,7 @@ class MmWaveFlexTtiMacScheduler : public MmWaveMacScheduler
     uint64_t m_tasamDiscretionaryDlSymbols{0};
     uint64_t m_tasamWithheldDlSymbols{0};
     Time m_tasamPolicyExpiry{Seconds(0)};
+    bool m_cellSleepMode{false};
 };
 
 } // namespace mmwave

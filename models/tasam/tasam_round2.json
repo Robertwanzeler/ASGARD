@@ -1,0 +1,17 @@
+{
+  "round_stats": {
+    "n": 3940,
+    "mean_energy_over_eref": 1.0488772511927302,
+    "mean_violation_hinge": 0.0,
+    "mean_switch": 0.1017766497461929,
+    "mean_ping_pong": 0.0038071065989847717,
+    "mean_reward": -1.0514837503433228
+  },
+  "ppo": {
+    "pg": 0.09639634937047958,
+    "vf": 7.377017498016357,
+    "ent": 0.36986660957336426
+  },
+  "ckpt_out": "/home/robert/orange_nuclear/models/tasam/tasam_round2.pt",
+  "sha256": "39c62747a06c7a9038afb86310cd4556521d3f93cf5552d4f930aef4ac3e0197"
+}

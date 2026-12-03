@@ -1,0 +1,623 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ASGARD — Fluxograma Vertical da Arquitetura</title>
+  <style>
+    :root {
+      --background: #f8fafc;
+      --card: #ffffff;
+      --border: #cbd5e1;
+      --card-border: #e2e8f0;
+      --foreground: #0f172a;
+      --muted-foreground: #475569;
+      --primary: #2563eb;
+      --primary-foreground: #ffffff;
+      --success: #16a34a;
+      --warning: #d97706;
+      --error: #dc2626;
+      --link: #2563eb;
+      --chart-1: #2563eb;
+      --chart-2: #0891b2;
+      --chart-3: #7c3aed;
+      --chart-4: #d97706;
+      --chart-5: #0d9488;
+      --chart-6: #db2777;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --background: #0b1120;
+        --card: #111827;
+        --border: #334155;
+        --card-border: #1e293b;
+        --foreground: #f1f5f9;
+        --muted-foreground: #94a3b8;
+        --primary: #3b82f6;
+        --primary-foreground: #ffffff;
+        --success: #22c55e;
+        --warning: #f59e0b;
+        --error: #ef4444;
+        --link: #60a5fa;
+        --chart-1: #60a5fa;
+        --chart-2: #22d3ee;
+        --chart-3: #a78bfa;
+        --chart-4: #fbbf24;
+        --chart-5: #2dd4bf;
+        --chart-6: #f472b6;
+      }
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 16px;
+      background: var(--background);
+      color: var(--foreground);
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      font-size: 14px;
+      line-height: 1.45;
+    }
+    .container { max-width: 1280px; margin: 0 auto; display: flex; flex-direction: column; gap: 14px; }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px 18px;
+    }
+    .header-top { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; align-items: flex-start; }
+    .badge {
+      display: inline-block;
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      padding: 3px 10px;
+      border-radius: 999px;
+      background: var(--primary);
+      color: var(--primary-foreground);
+    }
+    h1 { margin: 8px 0 4px; font-size: 20px; }
+    h2 { margin: 4px 0; font-size: 16px; }
+    .pills { display: flex; flex-wrap: wrap; gap: 8px; font-size: 12px; }
+    .pill {
+      padding: 5px 10px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--background);
+    }
+    .arm-bar {
+      margin-top: 10px;
+      padding-top: 10px;
+      border-top: 1px solid var(--card-border);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+    .arm-btn {
+      cursor: pointer;
+      padding: 6px 11px;
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: 600;
+      border: 1px solid var(--border);
+      background: var(--background);
+      color: var(--foreground);
+      transition: all 0.15s ease;
+    }
+    .arm-btn.active {
+      background: var(--primary);
+      color: var(--primary-foreground);
+      border-color: var(--primary);
+    }
+    .summary-box {
+      margin-top: 10px;
+      padding: 10px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--background);
+      font-size: 13px;
+    }
+    .main-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 14px;
+      align-items: start;
+    }
+    @media (min-width: 1200px) {
+      .main-grid { grid-template-columns: 8fr 4fr; }
+    }
+    .side-col { display: flex; flex-direction: column; gap: 14px; }
+    svg { width: 100%; height: auto; display: block; user-select: none; }
+    .flow-node { cursor: pointer; transition: opacity 0.2s ease; }
+    .flow-node:hover rect.node-box { stroke-width: 2.5; }
+    .flow-edge { transition: opacity 0.2s ease; fill: none; }
+    .dimmed { opacity: 0.20; }
+    .selected-ring { stroke-width: 3 !important; stroke-dasharray: none !important; }
+    .insp-head { border-bottom: 1px solid var(--card-border); padding-bottom: 8px; margin-bottom: 10px; }
+    .mono-box {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 12px;
+      background: var(--background);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 10px;
+      margin-top: 4px;
+      word-break: break-word;
+    }
+    .section-lbl { font-size: 12px; font-weight: 700; color: var(--muted-foreground); margin-top: 8px; }
+    table { width: 100%; border-collapse: collapse; font-size: 12px; margin-top: 6px; }
+    th, td { padding: 6px; border-bottom: 1px solid var(--card-border); }
+    th { color: var(--muted-foreground); text-align: left; }
+    tr.arm-row { cursor: pointer; }
+    tr.arm-row.active { font-weight: 700; color: var(--primary); }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="card">
+      <div class="header-top">
+        <div>
+          <span class="badge">Arquitetura Real — ASGARD (G0 → G3)</span>
+          <h1>Fluxograma Vertical: Controle Síncrono (t_sim_ms), Mitigação e Pipeline Offline</h1>
+        </div>
+        <div class="pills">
+          <span class="pill">G0–G2: <strong>Concluídos</strong></span>
+          <span class="pill">G3: <strong>Seleção em val[0..1]</strong></span>
+          <span class="pill">Seeds test (30): <strong>Bloqueadas</strong></span>
+        </div>
+      </div>
+      <div class="arm-bar">
+        <span style="font-size:12px;font-weight:700;color:var(--muted-foreground)">Braço ativo:</span>
+        <div id="armButtons" style="display:flex;flex-wrap:wrap;gap:6px"></div>
+      </div>
+      <div id="armSummary" class="summary-box"></div>
+    </div>
+
+    <div class="main-grid">
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;gap:8px;padding-bottom:8px;margin-bottom:8px;border-bottom:1px solid var(--card-border);font-size:12px;color:var(--muted-foreground)">
+          <span>Fluxo vertical topo → base (Δt = 1.000 ms simulados em t_sim_ms)</span>
+          <span>Clique em qualquer bloco para inspecionar</span>
+        </div>
+
+        <svg id="archSvg" viewBox="0 0 1040 1676" role="img" aria-label="Fluxograma vertical da arquitetura ASGARD">
+          <defs>
+            <marker id="arrowPrimary" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+              <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="var(--primary)" />
+            </marker>
+            <marker id="arrowWarn" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+              <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="var(--warning)" />
+            </marker>
+            <marker id="arrowSuccess" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+              <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="var(--success)" />
+            </marker>
+            <marker id="arrowMuted" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+              <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="var(--muted-foreground)" />
+            </marker>
+          </defs>
+
+          <rect x="14" y="14" width="1012" height="1332" rx="14" fill="var(--background)" stroke="var(--border)" stroke-width="1.5" stroke-dasharray="6 4" />
+          <text x="30" y="38" font-size="13" font-weight="700" fill="var(--muted-foreground)">LAÇO DE CONTROLE SÍNCRONO POR PASSO DE 1 s SIMULADO (t_sim_ms)</text>
+
+          <rect x="14" y="1362" width="1012" height="300" rx="14" fill="var(--background)" stroke="var(--border)" stroke-width="1.5" stroke-dasharray="6 4" />
+          <text x="30" y="1386" font-size="13" font-weight="700" fill="var(--muted-foreground)">TREINO OFFLINE (GPU RTX 5060 Ti), CHECKPOINTS CONGELADOS E AUDITORIA PÓS-EXECUÇÃO</text>
+
+          <path id="e_ns3_bridge" class="flow-edge" d="M 520 166 L 520 206" stroke="var(--primary)" stroke-width="2.5" marker-end="url(#arrowPrimary)" />
+          <text x="530" y="191" font-size="12" fill="var(--muted-foreground)">1 s (perfStream)</text>
+
+          <path id="e_bridge_b0" class="flow-edge" d="M 330 249 L 178 249 L 178 346" stroke="var(--muted-foreground)" stroke-width="2" stroke-dasharray="4 3" marker-end="url(#arrowMuted)" />
+          <path id="e_bridge_xapps" class="flow-edge" d="M 520 292 L 520 336" stroke="var(--primary)" stroke-width="2.5" marker-end="url(#arrowPrimary)" />
+          <path id="e_bridge_cmf" class="flow-edge" d="M 390 292 L 390 314 L 296 314 L 296 588 L 310 588" stroke="var(--chart-2)" stroke-width="2.2" marker-end="url(#arrowPrimary)" />
+          <path id="e_bridge_armd" class="flow-edge" d="M 710 249 L 865 249 L 865 342" stroke="var(--chart-3)" stroke-width="2.2" marker-end="url(#arrowPrimary)" />
+
+          <path id="e_xapps_lww" class="flow-edge" d="M 310 408 L 284 408" stroke="var(--warning)" stroke-width="2.2" stroke-dasharray="5 3" marker-end="url(#arrowWarn)" />
+          <path id="e_xapps_cmf" class="flow-edge" d="M 520 480 L 520 526" stroke="var(--primary)" stroke-width="2.5" marker-end="url(#arrowPrimary)" />
+          <path id="e_armd_cmf" class="flow-edge" d="M 865 474 L 865 588 L 730 588" stroke="var(--success)" stroke-width="2.5" marker-end="url(#arrowSuccess)" />
+
+          <path id="e_cmf_b3" class="flow-edge" d="M 310 618 L 222 618 L 222 470" stroke="var(--chart-2)" stroke-width="2.2" marker-end="url(#arrowPrimary)" />
+          <path id="e_base_act" class="flow-edge" d="M 138 470 L 138 1282 L 310 1282" stroke="var(--warning)" stroke-width="2.2" stroke-dasharray="5 3" marker-end="url(#arrowWarn)" />
+
+          <path id="e_cmf_cands" class="flow-edge" d="M 520 650 L 520 692" stroke="var(--primary)" stroke-width="2.5" marker-end="url(#arrowPrimary)" />
+          <path id="e_cands_shadow" class="flow-edge" d="M 520 784 L 520 826" stroke="var(--primary)" stroke-width="2.5" marker-end="url(#arrowPrimary)" />
+          <path id="e_shadow_gate" class="flow-edge" d="M 520 922 L 520 964" stroke="var(--primary)" stroke-width="2.5" marker-end="url(#arrowPrimary)" />
+          <path id="e_gate_arbiter" class="flow-edge" d="M 520 1056 L 520 1098" stroke="var(--success)" stroke-width="2.5" marker-end="url(#arrowSuccess)" />
+          <path id="e_shadow_tasam_nogate" class="flow-edge" d="M 730 874 L 778 874 L 778 1146 L 730 1146" stroke="var(--warning)" stroke-width="2.2" stroke-dasharray="5 3" marker-end="url(#arrowWarn)" />
+          <path id="e_arb_act" class="flow-edge" d="M 520 1194 L 520 1236" stroke="var(--success)" stroke-width="2.5" marker-end="url(#arrowSuccess)" />
+
+          <path id="e_act_ns3" class="flow-edge" d="M 730 1282 L 994 1282 L 994 111 L 750 111" stroke="var(--primary)" stroke-width="2.5" marker-end="url(#arrowPrimary)" />
+          <path id="e_act_feedback" class="flow-edge" d="M 730 1282 L 994 1282 L 994 111 L 750 111" stroke="var(--success)" stroke-width="2.5" marker-end="url(#arrowSuccess)" />
+          <text x="1010" y="700" font-size="12" fill="var(--muted-foreground)" text-anchor="middle" transform="rotate(-90 1010 700)">
+            Retorno síncrono para o próximo passo simulado (t_sim_ms + 1.000 ms)
+          </text>
+
+          <path id="e_ns3_truth" class="flow-edge" d="M 290 111 L 48 111 L 48 1404" stroke="var(--muted-foreground)" stroke-width="2" marker-end="url(#arrowMuted)" />
+          <path id="e_train_models" class="flow-edge" d="M 772 1510 L 772 1538" stroke="var(--primary)" stroke-width="2.2" marker-end="url(#arrowPrimary)" />
+          <path id="e_models_val" class="flow-edge" d="M 540 1592 L 500 1592" stroke="var(--success)" stroke-width="2.2" marker-end="url(#arrowSuccess)" />
+
+          <g id="n_ns3" class="flow-node" data-node="ns3">
+            <rect class="node-box" x="290" y="56" width="460" height="110" rx="10" fill="var(--card)" stroke="var(--chart-1)" stroke-width="2" />
+            <text x="308" y="80" font-size="13" font-weight="700" fill="var(--foreground)">ns-3.42 + mmWave-LENA (Simulador RAN)</text>
+            <text x="308" y="100" font-size="12" fill="var(--muted-foreground)">1 âncora LTE + 3 DUs mmWave (células 2, 3 e 4)</text>
+            <text x="308" y="118" font-size="12" fill="var(--muted-foreground)">3 Câmeras 4K (eMBB) + 12 Sensores periódicos (mMTC)</text>
+            <text x="308" y="136" font-size="12" fill="var(--muted-foreground)">CellSleep físico no escalonador MAC DL+UL · sem veículos</text>
+            <text x="308" y="154" font-size="12" fill="var(--chart-1)">Limites físicos de hardware na DU · telemetria e CSV a cada 1 s</text>
+          </g>
+
+          <g id="n_bridge" class="flow-node" data-node="bridge">
+            <rect class="node-box" x="330" y="206" width="380" height="86" rx="10" fill="var(--card)" stroke="var(--primary)" stroke-width="2" />
+            <text x="348" y="230" font-size="13" font-weight="700" fill="var(--foreground)">Gateway Socket Síncrono (t_sim_ms)</text>
+            <text x="348" y="250" font-size="12" fill="var(--muted-foreground)">Passo fixo em relógio simulado (Δt = 1.000 ms) via Unix Socket</text>
+            <text x="348" y="270" font-size="12" fill="var(--muted-foreground)">Loga tempo de parede (wall_ms) à parte em CSV sem afetar controle</text>
+          </g>
+
+          <g id="n_baselines" class="flow-node" data-node="baselines">
+            <rect class="node-box" x="72" y="346" width="212" height="124" rx="10" fill="var(--card)" stroke="var(--warning)" stroke-width="2" />
+            <text x="86" y="370" font-size="13" font-weight="700" fill="var(--foreground)">Baselines Diretos</text>
+            <text x="86" y="394" font-size="12" fill="var(--muted-foreground)">B0: Estático 100%</text>
+            <text x="86" y="416" font-size="12" fill="var(--muted-foreground)">B1: Last-Writer-Wins</text>
+            <text x="86" y="438" font-size="12" fill="var(--muted-foreground)">B3: CMF SLA-first</text>
+            <text x="86" y="458" font-size="11" fill="var(--warning)">Sem Shadow / Gate / RL</text>
+          </g>
+
+          <g id="n_xapps" class="flow-node" data-node="xapps">
+            <rect class="node-box" x="310" y="336" width="420" height="144" rx="10" fill="var(--card)" stroke="var(--chart-2)" stroke-width="2" />
+            <text x="328" y="360" font-size="13" font-weight="700" fill="var(--foreground)">3 xApps Heurísticas Caixas-Pretas (E2SM-RC)</text>
+            <text x="328" y="384" font-size="12" font-weight="600" fill="var(--foreground)">• xApp-Slicer</text>
+            <text x="342" y="400" font-size="12" fill="var(--muted-foreground)">Ajusta PRBAllocation e DLSymbols pelo déficit de SLA</text>
+            <text x="328" y="422" font-size="12" font-weight="600" fill="var(--foreground)">• xApp-EnergySaver</text>
+            <text x="342" y="438" font-size="12" fill="var(--muted-foreground)">Reduz TxPower (-10%) ou propõe CellSleep=1 após K janelas</text>
+            <text x="328" y="460" font-size="12" font-weight="600" fill="var(--foreground)">• xApp-SLAGuard</text>
+            <text x="342" y="474" font-size="12" fill="var(--muted-foreground)">Força CellSleep=0, TxPower=100% e PRBPriority=9000</text>
+          </g>
+
+          <g id="n_armd" class="flow-node" data-node="armd">
+            <rect class="node-box" x="758" y="342" width="214" height="132" rx="10" fill="var(--card)" stroke="var(--chart-3)" stroke-width="2" />
+            <text x="772" y="366" font-size="13" font-weight="700" fill="var(--foreground)">ARMD (GraphSAGE)</text>
+            <text x="772" y="388" font-size="12" fill="var(--muted-foreground)">Janela 60 s / passo 10 s</text>
+            <text x="772" y="408" font-size="12" fill="var(--muted-foreground)">Grafo 9 nós (τ = 0,6)</text>
+            <text x="772" y="430" font-size="12" fill="var(--chart-3)">Descobre Slicer ↔</text>
+            <text x="772" y="448" font-size="12" fill="var(--chart-3)">EnergySaver (0,978 AUROC)</text>
+          </g>
+
+          <g id="n_cmf" class="flow-node" data-node="cmf">
+            <rect class="node-box" x="310" y="526" width="420" height="124" rx="10" fill="var(--card)" stroke="var(--chart-4)" stroke-width="2" />
+            <text x="328" y="550" font-size="13" font-weight="700" fill="var(--foreground)">ControlLedger (4 Tabelas SDL) + Detectores CMF</text>
+            <text x="328" y="572" font-size="12" fill="var(--muted-foreground)">RecentlyChangedParameters · ParameterGroups (TTL 5 s)</text>
+            <text x="328" y="592" font-size="12" fill="var(--muted-foreground)">Detectores fiéis ao O-RAN CM2023: DCD, ICD e PMon + ImCD (M=2)</text>
+            <text x="328" y="612" font-size="12" fill="var(--muted-foreground)">Em A2/A3/A4: grupos incompletos atualizados dinamicamente pelo ARMD</text>
+            <text x="328" y="632" font-size="12" fill="var(--chart-4)">Emite proposta cmf_resolved + histórico em cmf_events.jsonl</text>
+          </g>
+
+          <g id="n_cands" class="flow-node" data-node="cands">
+            <rect class="node-box" x="310" y="692" width="420" height="92" rx="10" fill="var(--card)" stroke="var(--chart-5)" stroke-width="2" />
+            <text x="328" y="716" font-size="13" font-weight="700" fill="var(--foreground)">Gerador Determinístico de 7 Candidatos</text>
+            <text x="328" y="738" font-size="12" fill="var(--muted-foreground)">Slots fixos: keep_current · last_safe · only_sla_guard</text>
+            <text x="328" y="758" font-size="12" fill="var(--muted-foreground)">only_slicer · only_energy_saver · merged_all · cmf_resolved</text>
+          </g>
+
+          <g id="n_shadow" class="flow-node" data-node="shadow">
+            <rect class="node-box" x="310" y="826" width="420" height="96" rx="10" fill="var(--card)" stroke="var(--chart-6)" stroke-width="2" />
+            <text x="328" y="850" font-size="13" font-weight="700" fill="var(--foreground)">Shadow Predictor (Ensemble de M=5 MLPs em CPU)</text>
+            <text x="328" y="872" font-size="12" fill="var(--muted-foreground)">Prediz (μ, σ) para vazão câmera, P95, entrega sensores e energia</text>
+            <text x="328" y="894" font-size="12" fill="var(--chart-6)">AUROC de violação SLA = 0,9416 (val) · inferência em ~2,8 ms</text>
+          </g>
+
+          <g id="n_gate" class="flow-node" data-node="gate">
+            <rect class="node-box" x="310" y="964" width="420" height="92" rx="10" fill="var(--card)" stroke="var(--error)" stroke-width="2" />
+            <text x="328" y="988" font-size="13" font-weight="700" fill="var(--foreground)">Fail-Closed Gate (Filtro Pré-Atuação)</text>
+            <text x="328" y="1010" font-size="12" fill="var(--muted-foreground)">Bloqueia risco SLA (μ ± z·σ), NaN ou timeout modelado Near-RT</text>
+            <text x="328" y="1032" font-size="12" fill="var(--error)">Se nenhum candidato passar → fallback determinístico para last_safe</text>
+          </g>
+
+          <g id="n_tasam" class="flow-node" data-node="tasam">
+            <rect class="node-box" x="310" y="1098" width="420" height="96" rx="10" fill="var(--card)" stroke="var(--success)" stroke-width="2" />
+            <text x="328" y="1122" font-size="13" font-weight="700" fill="var(--foreground)">Árbitro TA-SAM PPO / Regra A4</text>
+            <text x="328" y="1144" font-size="12" fill="var(--muted-foreground)">A1–A3: pesos convexos w ∈ Δ^k (a* = Σ wᵢaᵢ) + veto (p ≥ 0,5)</text>
+            <text x="328" y="1166" font-size="12" fill="var(--success)">A4: seleciona deterministicamente o candidato seguro de menor energia</text>
+          </g>
+
+          <g id="n_act" class="flow-node" data-node="act">
+            <rect class="node-box" x="310" y="1236" width="420" height="92" rx="10" fill="var(--card)" stroke="var(--primary)" stroke-width="2" />
+            <text x="328" y="1260" font-size="13" font-weight="700" fill="var(--foreground)">Quantização Convexa &amp; Atuação por DU</text>
+            <text x="328" y="1282" font-size="12" fill="var(--muted-foreground)">TxPower passo 5% [25..100] · CellSleep ∈ {0, 1}</text>
+            <text x="328" y="1304" font-size="12" fill="var(--muted-foreground)">PRBAllocation [10..100]% · DLSymbols [1000..10000] bp</text>
+          </g>
+
+          <g id="n_truth" class="flow-node" data-node="truth">
+            <rect class="node-box" x="36" y="1404" width="464" height="106" rx="10" fill="var(--card)" stroke="var(--border)" stroke-width="2" />
+            <text x="52" y="1428" font-size="13" font-weight="700" fill="var(--foreground)">Rotulador Independente &amp; Rastreabilidade</text>
+            <text x="52" y="1448" font-size="12" fill="var(--muted-foreground)">Verdade offline (direct / indirect / implicit) em janelas de 1 s</text>
+            <text x="52" y="1468" font-size="12" fill="var(--muted-foreground)">manifest.json (git + config + checkpoints SHA-256 + status)</text>
+            <text x="52" y="1488" font-size="12" fill="var(--muted-foreground)">applied_actions.jsonl · gate_events.jsonl · tasam_decisions.jsonl</text>
+          </g>
+
+          <g id="n_train" class="flow-node" data-node="train">
+            <rect class="node-box" x="540" y="1404" width="464" height="106" rx="10" fill="var(--card)" stroke="var(--chart-1)" stroke-width="2" />
+            <text x="556" y="1428" font-size="13" font-weight="700" fill="var(--foreground)">Treino Offline GPU (20 seeds train)</text>
+            <text x="556" y="1448" font-size="12" fill="var(--muted-foreground)">Coleta G2_INTERVENTION (120 s): 6.120 transições, 1.405 violações</text>
+            <text x="556" y="1468" font-size="12" fill="var(--muted-foreground)">ARMD GraphSAGE + Shadow M=5 treinados na RTX 5060 Ti (CUDA)</text>
+            <text x="556" y="1488" font-size="12" fill="var(--chart-1)">TA-SAM PPO: surrogate offline + 2 rodadas reais no ns-3 (40/40 OK)</text>
+          </g>
+
+          <g id="n_partitions" class="flow-node" data-node="partitions">
+            <rect class="node-box" x="36" y="1538" width="464" height="106" rx="10" fill="var(--card)" stroke="var(--success)" stroke-width="2" />
+            <text x="52" y="1562" font-size="13" font-weight="700" fill="var(--foreground)">Partições Disjuntas (Zero Vazamento)</text>
+            <text x="52" y="1582" font-size="12" fill="var(--muted-foreground)">train (20 seeds): treino · val (10 seeds): calibração e piloto G3</text>
+            <text x="52" y="1602" font-size="12" fill="var(--muted-foreground)">test (30 seeds): selada e nunca lida antes do congelamento no G4</text>
+            <text x="52" y="1622" font-size="12" fill="var(--success)">reserve (10 seeds): controle S0 sem conflito e testes de robustez</text>
+          </g>
+
+          <g id="n_models" class="flow-node" data-node="models">
+            <rect class="node-box" x="540" y="1538" width="464" height="106" rx="10" fill="var(--card)" stroke="var(--chart-6)" stroke-width="2" />
+            <text x="556" y="1562" font-size="13" font-weight="700" fill="var(--foreground)">Checkpoints Congelados &amp; Seleção em val</text>
+            <text x="556" y="1582" font-size="12" fill="var(--muted-foreground)">armd_graphsage.pt (τ = 0,6) · shadow_predictor.pt (z_margin = 0,0)</text>
+            <text x="556" y="1602" font-size="12" fill="var(--muted-foreground)">Seleção do checkpoint único TA-SAM (c0 vs. round1 vs. round2)</text>
+            <text x="556" y="1622" font-size="12" fill="var(--chart-6)">Inferência paralela S=6 executada em CPU 1-thread sem contenção</text>
+          </g>
+        </svg>
+      </div>
+
+      <div class="side-col">
+        <div class="card">
+          <div class="insp-head">
+            <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.04em;color:var(--muted-foreground)">Inspetor de Módulo</div>
+            <h2 id="inspTitle">Árbitro TA-SAM PPO / Regra A4</h2>
+            <div id="inspFile" style="font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px;color:var(--link);word-break:break-all">src/asgard_tasam.py</div>
+          </div>
+          <div class="section-lbl">Função na Arquitetura</div>
+          <div id="inspDesc" style="margin-top:4px;font-size:13px"></div>
+          <div class="section-lbl">Entradas / Saídas</div>
+          <div id="inspIO" class="mono-box"></div>
+          <div class="section-lbl">Métrica / Evidência Verificada</div>
+          <div id="inspMetrics" class="mono-box"></div>
+        </div>
+
+        <div class="card">
+          <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.04em;color:var(--muted-foreground);margin-bottom:4px">
+            Matriz dos 7 Braços Experimentais (Clique)
+          </div>
+          <table>
+            <thead>
+              <tr>
+                <th>Braço</th>
+                <th style="text-align:center">ARMD</th>
+                <th style="text-align:center">Shadow</th>
+                <th style="text-align:center">Gate</th>
+                <th>Árbitro</th>
+              </tr>
+            </thead>
+            <tbody id="armTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const ARMS = {
+      ALL: {
+        label: "Todos (Visão Geral)",
+        summary: "Visão completa da arquitetura vertical ASGARD: exibe todos os braços (baselines B0/B1/B3 e família ASGARD A1–A4), feedback síncrono e pipeline offline.",
+        nodes: ["ns3","bridge","baselines","xapps","armd","cmf","cands","shadow","gate","tasam","act","truth","train","models","partitions"],
+        edges: ["e_ns3_bridge","e_bridge_b0","e_bridge_xapps","e_bridge_cmf","e_bridge_armd","e_xapps_lww","e_xapps_cmf","e_armd_cmf","e_cmf_b3","e_base_act","e_cmf_cands","e_cands_shadow","e_shadow_gate","e_gate_arbiter","e_shadow_tasam_nogate","e_arb_act","e_act_ns3","e_act_feedback","e_ns3_truth","e_train_models","e_models_val"]
+      },
+      A3: {
+        label: "A3 — ASGARD Completo",
+        summary: "ASGARD completo: 3 xApps + ARMD (descobre conflitos ocultos) + Shadow Predictor + Fail-Closed Gate + TA-SAM PPO (pesos convexos + veto).",
+        armd: "Sim", shadow: "Sim", gate: "Sim", arbiter: "TA-SAM PPO (convexo)",
+        nodes: ["ns3","bridge","xapps","armd","cmf","cands","shadow","gate","tasam","act","truth","train","models","partitions"],
+        edges: ["e_ns3_bridge","e_bridge_xapps","e_bridge_cmf","e_bridge_armd","e_xapps_cmf","e_armd_cmf","e_cmf_cands","e_cands_shadow","e_shadow_gate","e_gate_arbiter","e_arb_act","e_act_feedback","e_ns3_truth","e_train_models","e_models_val"]
+      },
+      A4: {
+        label: "A4 — Regra Shadow (G2)",
+        summary: "Ablação sem RL: usa ARMD + Shadow + Fail-Closed Gate, porém escolhe deterministicamente o candidato admitido com menor energia normalizada (estilo COMIX).",
+        armd: "Sim", shadow: "Sim", gate: "Sim", arbiter: "Regra argmin (Shadow)",
+        nodes: ["ns3","bridge","xapps","armd","cmf","cands","shadow","gate","tasam","act","truth","train","models","partitions"],
+        edges: ["e_ns3_bridge","e_bridge_xapps","e_bridge_cmf","e_bridge_armd","e_xapps_cmf","e_armd_cmf","e_cmf_cands","e_cands_shadow","e_shadow_gate","e_gate_arbiter","e_arb_act","e_act_feedback","e_ns3_truth","e_train_models","e_models_val"]
+      },
+      A1: {
+        label: "A1 — Sem ARMD",
+        summary: "Ablação sem ARMD: usa apenas grupos manuais incompletos no CMF, mantendo Shadow Predictor + Fail-Closed Gate + TA-SAM PPO.",
+        armd: "Não", shadow: "Sim", gate: "Sim", arbiter: "TA-SAM PPO",
+        nodes: ["ns3","bridge","xapps","cmf","cands","shadow","gate","tasam","act","truth","train","models","partitions"],
+        edges: ["e_ns3_bridge","e_bridge_xapps","e_bridge_cmf","e_xapps_cmf","e_cmf_cands","e_cands_shadow","e_shadow_gate","e_gate_arbiter","e_arb_act","e_act_feedback","e_ns3_truth","e_train_models","e_models_val"]
+      },
+      A2: {
+        label: "A2 — Sem Gate",
+        summary: "Ablação sem Fail-Closed Gate: ARMD + Shadow fornecem features ao TA-SAM, mas todos os candidatos passam direto ao árbitro sem bloqueio fail-closed.",
+        armd: "Sim", shadow: "Sim", gate: "Não", arbiter: "TA-SAM PPO",
+        nodes: ["ns3","bridge","xapps","armd","cmf","cands","shadow","tasam","act","truth","train","models","partitions"],
+        edges: ["e_ns3_bridge","e_bridge_xapps","e_bridge_cmf","e_bridge_armd","e_xapps_cmf","e_armd_cmf","e_cmf_cands","e_cands_shadow","e_shadow_tasam_nogate","e_arb_act","e_act_feedback","e_ns3_truth","e_train_models","e_models_val"]
+      },
+      B3: {
+        label: "B3 — CMF Fiel",
+        summary: "Baseline CMF fiel (O-RAN CM2023): 4 tabelas ControlLedger, detectores DCD/ICD/PMon+ImCD com grupos manuais e resolução estática SLA-first.",
+        armd: "Não", shadow: "Não", gate: "Não", arbiter: "Prioridade SLA-first",
+        nodes: ["ns3","bridge","xapps","cmf","baselines","act","truth","partitions"],
+        edges: ["e_ns3_bridge","e_bridge_xapps","e_bridge_cmf","e_xapps_cmf","e_cmf_b3","e_base_act","e_act_ns3","e_ns3_truth"]
+      },
+      B1: {
+        label: "B1 — Sem Mitigação (LWW)",
+        summary: "Baseline sem mitigação: as 3 xApps atuam diretamente em ordem alternada last-writer-wins, gerando conflitos diretos, indiretos e oscilações de CellSleep.",
+        armd: "Não", shadow: "Não", gate: "Não", arbiter: "Last-Writer-Wins",
+        nodes: ["ns3","bridge","xapps","baselines","act","truth","partitions"],
+        edges: ["e_ns3_bridge","e_bridge_xapps","e_xapps_lww","e_base_act","e_act_ns3","e_ns3_truth"]
+      },
+      B0: {
+        label: "B0 — Estático",
+        summary: "Referência estática sem xApps: todas as 3 DUs mmWave fixas em 100% de potência, CellSleep=0, PRBAllocation=50%, DLSymbols=100%.",
+        armd: "Não", shadow: "Não", gate: "Não", arbiter: "Estático (100%)",
+        nodes: ["ns3","bridge","baselines","act","partitions"],
+        edges: ["e_bridge_b0","e_base_act","e_act_ns3","e_ns3_truth"]
+      }
+    };
+
+    const NODE_INFO = {
+      ns3: {
+        title: "Simulador RAN — ns-3.42 + mmWave-LENA",
+        file: "ns-O-RAN-flexric/.../scratch/Energy_saving_with_cell_utilization_scenario.cc",
+        desc: "Simula 1 âncora LTE + 3 DUs mmWave (células 2, 3 e 4), 3 câmeras 4K em downlink e 12 sensores periódicos em uplink, sob perfil de 3 fases (A baixa, B alta/rajadas, C recuperação). A DU impõe apenas limites físicos de hardware; CellSleep=1 muta o escalonador MAC DL+UL.",
+        io: "Saída: telemetria KPM/PDCP/Energia a 1 s | Entrada: estado de controle por DU",
+        metrics: "Sem veículos (vehicles=0); S=6 instâncias paralelas isoladas em ~126 MiB RSS cada (~40 min para 120 s)."
+      },
+      bridge: {
+        title: "Gateway Síncrono (t_sim_ms)",
+        file: "src/asgard_gateway.py + scripts/run_asgard_arm.py",
+        desc: "Mantém passo de controle 100% atrelado ao relógio simulado (Δt = 1.000 ms) via Unix Domain Socket isolado por slot. Nenhum agendamento ou decisão usa tempo de parede; wall_ms é logado à parte.",
+        io: "Recebe: AsgardPerfStreamSnapshot | Emite: tx_id, ttl_ms=5000, actions[2,3,4]",
+        metrics: "Determinismo 3× validado em B3 (G1) e A4/A3 (G2/G3)."
+      },
+      armd: {
+        title: "ARMD — Adaptive RAN Metric Discovery (GraphSAGE)",
+        file: "src/asgard_armd.py -> models/armd_graphsage.pt",
+        desc: "GraphSAGE de 2 camadas sobre grafo bipartido de 9 nós (5 parâmetros × 4 KPIs = 20 arestas). Avalia janela deslizante de 60 s a cada 10 s simulados e injeta dinamicamente os grupos descobertos no ControlLedger quando prob >= τ (0,6).",
+        io: "Entrada: janela (60, 9) | Saída: grupos dinâmicos ARMD_<KPI> + eventos Notify",
+        metrics: "Em val (G2): Edge AUROC=0,978, F1=0,9744; recuperação de arestas omitidas Slicer↔Energy = 85,2% (vs. 0% no mapa manual incompleto)."
+      },
+      xapps: {
+        title: "3 xApps Heurísticas Caixas-Pretas",
+        file: "src/asgard_xapps.py",
+        desc: "xApp-Slicer ajusta PRBAllocation e DLSymbols pelo déficit de SLA; xApp-EnergySaver reduz TxPower (-10%) ou propõe CellSleep=1 após K janelas com PRB < 0,17; xApp-SLAGuard força CellSleep=0, TxPower=100% e PRBPriority=9000 em violação de SLA.",
+        io: "Entrada: CellTelemetry | Saída: lista de E2ControlMessage (TTL=5000 ms)",
+        metrics: "Sem mitigação (B1, 120 s val): gera conflitos direto/indireto/implícito e derruba SLA das câmeras para 62,8–66,7%."
+      },
+      cmf: {
+        title: "ControlLedger (4 Tabelas) + Detectores CMF",
+        file: "src/asgard_cmf.py",
+        desc: "Implementação fiel ao O-RAN_CMF_CM2023 com tabelas RecentlyChangedParameters, ParameterGroups, RecentlyChangedParameterGroups e RANKPIDegradationOccurrences, alimentando DCD, ICD e PMon+ImCD (recorrência M=2).",
+        io: "Entrada: lote E2ControlMessage + perfStream | Saída: mensagens resolved + cmf_events.jsonl",
+        metrics: "B3 em val[0] (120 s): SLA=83,33%, economia de energia=22,66% vs. B0."
+      },
+      baselines: {
+        title: "Braços Baselines (B0, B1, B3)",
+        file: "src/asgard_gateway.py",
+        desc: "B0 fixa 100% potência e fatia igual (sem xApps); B1 aplica todas as propostas em ordem alternada (LWW); B3 usa CMF fiel com mapa manual incompleto e prioridade estática SLA-first.",
+        io: "Entrada: telemetria 1 s + propostas | Saída: actions por DU",
+        metrics: "B0 val[0..2]: 349,5–356,2 kJ pós-warmup (SLA 100%). B1: economia ~27%, SLA ~65%."
+      },
+      cands: {
+        title: "Gerador de 7 Slots Candidatos",
+        file: "src/asgard_candidates.py",
+        desc: "Constrói de forma determinística e deduplicada os 7 candidatos por célula: keep_current, last_safe, only_sla_guard, only_slicer, only_energy_saver, merged_all_proposals e cmf_resolved.",
+        io: "Entrada: propostas por xApp + resolved + last_safe | Saída: 7 slots + máscara de validade",
+        metrics: "Garante conjunto finito e invariante em ordem para Shadow, Gate e TA-SAM."
+      },
+      shadow: {
+        title: "Shadow Predictor (Ensemble de M=5 MLPs)",
+        file: "src/asgard_shadow.py -> models/shadow_predictor.pt",
+        desc: "Treinado em CUDA nas 6.120 transições de train; executa em CPU single-thread em lote único para prever média μ e desvio epistêmico σ de (cam_thr_mbps, cam_p95_ms, sensor_delivery_ratio, cell_energy_j) na próxima janela.",
+        io: "Entrada: vetor 23-dim (estado + ação candidata) | Saída: (μ, σ) + wall_ms",
+        metrics: "Em val (2.754 transições): AUROC de violação SLA = 0,9416; MAE vazão = 2,21 Mbps; lote completo em 2,8 ms."
+      },
+      gate: {
+        title: "Fail-Closed Gate",
+        file: "src/asgard_gate.py -> models/g2_calibration.json",
+        desc: "Filtra cada candidato ANTES da atuação na RAN. Bloqueia e reverte para last_safe se: (a) risco SLA (μ_thr - z·σ_thr < 25, μ_p95 + z·σ_p95 > 100 ou μ_sens - z·σ_sens < 0,95); (b) exceção/NaN; (c) latência modelada > orçamento Near-RT.",
+        io: "Entrada: candidatos + (μ, σ) | Saída: máscara de admitidos + gate_events.jsonl",
+        metrics: "Calibração em val: z_margin=0,0; em A4 (120 s) manteve SLA=100% e 197/197 sucessos pós-fallback."
+      },
+      tasam: {
+        title: "Árbitro TA-SAM PPO / Regra A4",
+        file: "src/asgard_tasam.py + src/asgard_gateway.py",
+        desc: "No A1/A2/A3, o TA-SAM emite pesos convexos w = softmax(logits) >= 0 (Σwᵢ=1) sobre os candidatos admitidos e bit de veto p >= 0,5. Recompensa: r = -λ_E·(E/E_ref) - λ_S·V - λ_F·F. No A4, seleciona determinísticamente o candidato seguro de menor energia prevista.",
+        io: "Entrada: contexto célula + (μ, σ) admitidos | Saída: w ∈ Δ^k + veto ∈ {0,1}",
+        metrics: "Grid offline (G3): λ_S=5, λ_F=0,5 (J_ref=-1,975 vs. -2,116 do A4); 2 rodadas reais ns-3 com violação=0,0 e falso-veto=0,00048."
+      },
+      act: {
+        title: "Quantização Convexa & Atuação DU",
+        file: "src/asgard_tasam.py (convex_quantize) + mmwave-enb-net-device.cc",
+        desc: "Converte a* = Σ wᵢaᵢ para os passos suportados pelo hardware: TxPower múltiplo de 5% em [25..100], CellSleep binário por voto ponderado >= 0,5, PRBAllocation [10..100]% e DLSymbols [1000..10000] bp.",
+        io: "Entrada: ação contínua/candidata | Saída: ações aplicadas + applied_actions.jsonl",
+        metrics: "Propriedade verificada em teste unitário: ação quantizada permanece no fecho convexo dos candidatos."
+      },
+      truth: {
+        title: "Rotulador Independente & Manifestos",
+        file: "src/asgard_truth_labeler.py + src/asgard_manifest.py",
+        desc: "Rotulador pós-coleta desacoplado dos detectores marca conflitos direct, indirect e implicit a cada 1 s por célula. Toda execução grava manifest.json com git commit, arm_id, seed, status e hashes SHA-256.",
+        io: "Lê: proposed_messages.jsonl + AsgardPerfStream1s.csv | Gera: ground_truth_conflicts.csv",
+        metrics: "Bloqueia omissão silenciosa de falhas; validado em G1 (12/12 OK) e G2 (6/6 OK)."
+      },
+      train: {
+        title: "Treino Offline + Rodadas Reais (GPU RTX 5060 Ti)",
+        file: "scripts/collect_asgard_g2_train.py + train_eval_asgard_g2.py + train_tasam.py",
+        desc: "Usa exclusivamente as 20 seeds de train: coleta G2_INTERVENTION (120 s) para ARMD e Shadow em CUDA; treina TA-SAM PPO no surrogate e refina em 2 rodadas reais de rollout exploratório no ns-3.",
+        io: "Dataset train: g2_train_dataset.npz (6.120 transições, 1.405 violações)",
+        metrics: "40/40 simulações reais concluídas nas 2 rodadas do TA-SAM com status=OK."
+      },
+      models: {
+        title: "Checkpoints Congelados para Inferência",
+        file: "models/armd_graphsage.pt · shadow_predictor.pt · tasam_selected.pt",
+        desc: "Shadow Predictor único compartilhado entre A1, A2, A3 e A4. O TA-SAM tem 1 único checkpoint escolhido em val[0..1] (entre c0_offline, round1 e round2). Inferência paralela roda em CPU 1-thread.",
+        io: "Calibração registrada em g2_calibration.json e g3_calibration.json",
+        metrics: "Checkpoints rastreados via SHA-256 em cada manifest.json."
+      },
+      partitions: {
+        title: "Partições Disjuntas de Seeds",
+        file: "config/asgard_seeds.json",
+        desc: "Geradas deterministicamente por SHA-256 (seed 43 aposentada): train=20 (treino/ARMD/Shadow/TA-SAM), val=10 (hiperparâmetros, limiares e piloto 5 seeds), test=30 (selada até G4) e reserve=10 (controle S0).",
+        io: "Verificado automaticamente antes de todo coletor e script de treino",
+        metrics: "Zero sobreposição entre partições garantida por assert e testes unitários."
+      }
+    };
+
+    const armButtonsEl = document.getElementById("armButtons");
+    const armSummaryEl = document.getElementById("armSummary");
+    const armTableEl = document.getElementById("armTableBody");
+    const allNodes = Array.from(document.querySelectorAll(".flow-node"));
+    const allEdges = Array.from(document.querySelectorAll(".flow-edge"));
+    let currentArm = "A3";
+
+    function renderArms() {
+      armButtonsEl.innerHTML = "";
+      armTableEl.innerHTML = "";
+      Object.entries(ARMS).forEach(([key, cfg]) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "arm-btn" + (key === currentArm ? " active" : "");
+        btn.textContent = cfg.label;
+        btn.onclick = () => selectArm(key);
+        armButtonsEl.appendChild(btn);
+
+        if (key === "ALL") return;
+        const tr = document.createElement("tr");
+        tr.className = "arm-row" + (key === currentArm ? " active" : "");
+        tr.innerHTML = `<td>${key}</td><td style="text-align:center">${cfg.armd}</td><td style="text-align:center">${cfg.shadow}</td><td style="text-align:center">${cfg.gate}</td><td>${cfg.arbiter}</td>`;
+        tr.onclick = () => selectArm(key);
+        armTableEl.appendChild(tr);
+      });
+    }
+
+    function selectArm(armKey) {
+      currentArm = armKey;
+      const cfg = ARMS[armKey];
+      armSummaryEl.textContent = cfg.summary;
+      allNodes.forEach(el => {
+        el.classList.toggle("dimmed", !cfg.nodes.includes(el.getAttribute("data-node")));
+      });
+      allEdges.forEach(el => {
+        el.classList.toggle("dimmed", !cfg.edges.includes(el.id));
+      });
+      renderArms();
+    }
+
+    function selectNode(nodeKey) {
+      const info = NODE_INFO[nodeKey];
+      if (!info) return;
+      document.getElementById("inspTitle").textContent = info.title;
+      document.getElementById("inspFile").textContent = info.file;
+      document.getElementById("inspDesc").textContent = info.desc;
+      document.getElementById("inspIO").textContent = info.io;
+      document.getElementById("inspMetrics").textContent = info.metrics;
+      allNodes.forEach(el => {
+        const box = el.querySelector("rect.node-box");
+        if (box) box.classList.toggle("selected-ring", el.getAttribute("data-node") === nodeKey);
+      });
+    }
+
+    allNodes.forEach(el => el.addEventListener("click", () => selectNode(el.getAttribute("data-node"))));
+    selectArm("A3");
+    selectNode("tasam");
+  </script>
+</body>
+</html>

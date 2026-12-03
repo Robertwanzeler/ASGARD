@@ -52,6 +52,9 @@
 #include <sstream>
 #include <vector>
 #include <string>
+#include <sys/socket.h>
+#include <sys/un.h>
+#include <unistd.h>
 #include "ns3/basic-energy-source-helper.h"
 #include "ns3/mmwave-radio-energy-model-enb-helper.h"
 #include "ns3/mmwave-flex-tti-mac-scheduler.h"
@@ -89,6 +92,436 @@ static std::ofstream g_articleKpiHandoverTrace;
 // trace so downstream evidence consumers can group rows by epoch.
 std::map<uint16_t, uint64_t> g_associationEpoch;
 
+// ASGARD 1s simulated-time performance stream accumulators (windowed by t_sim_ms)
+struct AsgardWindowAccumulators
+{
+  uint64_t cameraRxBytes[3] = {0, 0, 0};
+  std::vector<double> cameraDelaysMs[3];
+  uint64_t sensorTxPkts = 0;
+  uint64_t sensorRxPkts = 0;
+  double prevEnergyByCell[10] = {0.0};
+  double cumEnergyJ = 0.0;
+  uint32_t hoCount = 0;
+  uint32_t rlfCount = 0;
+};
+
+static AsgardWindowAccumulators g_asgardWindow;
+
+struct AsgardCellControlState
+{
+  int txPowerPct = 100;
+  int cellSleep = 0;
+  int prbAllocPct = 50;
+  int dlSymbolsBp = 10000;
+  int prbPriorityBp = 5000;
+};
+
+static AsgardCellControlState g_asgardCellState[5];
+static bool g_asgardHasPrevAction[5] = {false, false, false, false, false};
+static int g_asgardPrevTxDeltaSign[5] = {0, 0, 0, 0, 0};
+static int g_asgardPrevSleepDeltaSign[5] = {0, 0, 0, 0, 0};
+static double g_asgardPendingTransEnergyJ[5] = {0.0, 0.0, 0.0, 0.0, 0.0};
+static uint32_t g_asgardPendingSwitchCount[5] = {0, 0, 0, 0, 0};
+static uint32_t g_asgardPendingPingPongCount[5] = {0, 0, 0, 0, 0};
+static double g_asgardSleepTransitionEnergyJ = 180.0;
+static uint32_t g_asgardSleepWakeDelayMs = 200;
+static double g_asgardReconfigSwitchEnergyJ = 45.0;
+static double g_asgardPingPongPenaltyEnergyJ = 60.0;
+static int g_asgardCtrlSockFd = -1;
+static std::string g_asgardCtrlRecvBuf;
+static uint32_t g_asgardControlDelayMs = 0;
+
+static bool
+AsgardConnectControlSocket (const std::string& socketPath)
+{
+  if (socketPath.empty ())
+    {
+      return false;
+    }
+  int fd = ::socket (AF_UNIX, SOCK_STREAM, 0);
+  if (fd < 0)
+    {
+      NS_FATAL_ERROR ("ASGARD failed creating control socket");
+    }
+  struct sockaddr_un addr;
+  std::memset (&addr, 0, sizeof (addr));
+  addr.sun_family = AF_UNIX;
+  if (socketPath.size () >= sizeof (addr.sun_path))
+    {
+      ::close (fd);
+      NS_FATAL_ERROR ("ASGARD control socket path too long: " << socketPath);
+    }
+  std::strncpy (addr.sun_path, socketPath.c_str (), sizeof (addr.sun_path) - 1);
+  if (::connect (fd, reinterpret_cast<struct sockaddr*> (&addr), sizeof (addr)) < 0)
+    {
+      ::close (fd);
+      NS_FATAL_ERROR ("ASGARD failed connecting control socket " << socketPath);
+    }
+  g_asgardCtrlSockFd = fd;
+  g_asgardCtrlRecvBuf.clear ();
+  return true;
+}
+
+static void
+AsgardCloseControlSocket ()
+{
+  if (g_asgardCtrlSockFd >= 0)
+    {
+      ::close (g_asgardCtrlSockFd);
+      g_asgardCtrlSockFd = -1;
+    }
+}
+
+static bool
+AsgardExchangeJsonLine (const std::string& requestLine, std::string& responseLine)
+{
+  if (g_asgardCtrlSockFd < 0)
+    {
+      return false;
+    }
+  std::string out = requestLine + "\n";
+  size_t sent = 0;
+  while (sent < out.size ())
+    {
+      ssize_t n = ::send (g_asgardCtrlSockFd, out.data () + sent, out.size () - sent, 0);
+      if (n <= 0)
+        {
+          return false;
+        }
+      sent += static_cast<size_t> (n);
+    }
+  while (true)
+    {
+      size_t nl = g_asgardCtrlRecvBuf.find ('\n');
+      if (nl != std::string::npos)
+        {
+          responseLine = g_asgardCtrlRecvBuf.substr (0, nl);
+          g_asgardCtrlRecvBuf.erase (0, nl + 1);
+          return true;
+        }
+      char buf[4096];
+      ssize_t n = ::recv (g_asgardCtrlSockFd, buf, sizeof (buf), 0);
+      if (n <= 0)
+        {
+          return false;
+        }
+      g_asgardCtrlRecvBuf.append (buf, static_cast<size_t> (n));
+    }
+}
+
+static bool
+AsgardExtractIntField (const std::string& scope, const std::string& key, int64_t& outVal)
+{
+  const std::string pattern = "\"" + key + "\"";
+  size_t pos = scope.find (pattern);
+  if (pos == std::string::npos)
+    {
+      return false;
+    }
+  size_t colon = scope.find (':', pos + pattern.size ());
+  if (colon == std::string::npos)
+    {
+      return false;
+    }
+  const char* start = scope.c_str () + colon + 1;
+  char* endPtr = nullptr;
+  long long val = std::strtoll (start, &endPtr, 10);
+  if (endPtr == start)
+    {
+      return false;
+    }
+  outVal = static_cast<int64_t> (val);
+  return true;
+}
+
+static bool
+AsgardExtractCellObject (const std::string& json, uint16_t cellId, std::string& cellScope)
+{
+  const std::string needle = "\"" + std::to_string (cellId) + "\"";
+  size_t actionsPos = json.find ("\"actions\"");
+  size_t searchFrom = (actionsPos == std::string::npos) ? 0 : actionsPos;
+  size_t pos = json.find (needle, searchFrom);
+  if (pos == std::string::npos)
+    {
+      return false;
+    }
+  size_t braceOpen = json.find ('{', pos + needle.size ());
+  if (braceOpen == std::string::npos)
+    {
+      return false;
+    }
+  size_t braceClose = json.find ('}', braceOpen);
+  if (braceClose == std::string::npos)
+    {
+      return false;
+    }
+  cellScope = json.substr (braceOpen, braceClose - braceOpen + 1);
+  return true;
+}
+
+static uint16_t
+AsgardQuantizePowerPct (int rawPct)
+{
+  int clamped = std::max (25, std::min (100, rawPct));
+  int rounded = 5 * static_cast<int> (std::lround (static_cast<double> (clamped) / 5.0));
+  return static_cast<uint16_t> (std::max (25, std::min (100, rounded)));
+}
+
+static void
+AsgardApplyParsedCellActions (NetDeviceContainer mmWaveEnbDevs,
+                              uint64_t txId,
+                              uint32_t ttlMs,
+                              std::vector<std::pair<uint16_t, AsgardCellControlState>> actions)
+{
+  const uint32_t boundedTtl = std::max<uint32_t> (1500, std::min<uint32_t> (60000, ttlMs));
+  for (uint32_t x = 0; x < mmWaveEnbDevs.GetN (); ++x)
+    {
+      Ptr<MmWaveEnbNetDevice> enb = DynamicCast<MmWaveEnbNetDevice> (mmWaveEnbDevs.Get (x));
+      if (enb == nullptr)
+        {
+          continue;
+        }
+      const uint16_t cellId = enb->GetCellId ();
+      for (const auto& entry : actions)
+        {
+          if (entry.first != cellId)
+            {
+              continue;
+            }
+          const AsgardCellControlState& act = entry.second;
+          const uint16_t effPower = act.cellSleep ? 0 : AsgardQuantizePowerPct (act.txPowerPct);
+
+          AsgardCellControlState appliedState = act;
+          appliedState.txPowerPct = effPower;
+          appliedState.prbAllocPct = std::max (10, std::min (100, act.prbAllocPct));
+          appliedState.dlSymbolsBp = std::max (1000, std::min (10000, act.dlSymbolsBp));
+          appliedState.prbPriorityBp = std::max (1000, std::min (10000, act.prbPriorityBp));
+
+          const int wakeFromSleep = (cellId <= 4 && g_asgardCellState[cellId].cellSleep != 0 && appliedState.cellSleep == 0) ? 1 : 0;
+          if (cellId <= 4)
+            {
+              if (g_asgardHasPrevAction[cellId])
+                {
+                  const AsgardCellControlState& prev = g_asgardCellState[cellId];
+                  const int sleepChanged = (appliedState.cellSleep != prev.cellSleep) ? 1 : 0;
+                  const int txChanged = (appliedState.txPowerPct != prev.txPowerPct) ? 1 : 0;
+                  const int prbChanged = (appliedState.prbAllocPct != prev.prbAllocPct || appliedState.dlSymbolsBp != prev.dlSymbolsBp) ? 1 : 0;
+                  if (sleepChanged)
+                    {
+                      g_asgardPendingTransEnergyJ[cellId] += g_asgardSleepTransitionEnergyJ;
+                      g_asgardPendingSwitchCount[cellId] += 1;
+                    }
+                  else if (txChanged || prbChanged)
+                    {
+                      g_asgardPendingTransEnergyJ[cellId] += g_asgardReconfigSwitchEnergyJ;
+                      g_asgardPendingSwitchCount[cellId] += 1;
+                    }
+                  const int txDelta = appliedState.txPowerPct - prev.txPowerPct;
+                  const int txSign = (txDelta > 0) ? 1 : ((txDelta < 0) ? -1 : 0);
+                  const int sleepDelta = appliedState.cellSleep - prev.cellSleep;
+                  const int sleepSign = (sleepDelta > 0) ? 1 : ((sleepDelta < 0) ? -1 : 0);
+                  bool pingPong = false;
+                  if (txSign != 0 && g_asgardPrevTxDeltaSign[cellId] != 0 && txSign == -g_asgardPrevTxDeltaSign[cellId])
+                    {
+                      pingPong = true;
+                    }
+                  if (sleepSign != 0 && g_asgardPrevSleepDeltaSign[cellId] != 0 && sleepSign == -g_asgardPrevSleepDeltaSign[cellId])
+                    {
+                      pingPong = true;
+                    }
+                  if (pingPong)
+                    {
+                      g_asgardPendingTransEnergyJ[cellId] += g_asgardPingPongPenaltyEnergyJ;
+                      g_asgardPendingPingPongCount[cellId] += 1;
+                    }
+                  if (txSign != 0)
+                    {
+                      g_asgardPrevTxDeltaSign[cellId] = txSign;
+                    }
+                  if (sleepSign != 0)
+                    {
+                      g_asgardPrevSleepDeltaSign[cellId] = sleepSign;
+                    }
+                }
+              g_asgardHasPrevAction[cellId] = true;
+              g_asgardCellState[cellId] = appliedState;
+            }
+
+          if (wakeFromSleep && g_asgardSleepWakeDelayMs > 0)
+            {
+              Simulator::Schedule (MilliSeconds (g_asgardSleepWakeDelayMs),
+                                   &MmWaveEnbNetDevice::SetTasamTxPowerPercent,
+                                   enb, cellId, effPower, txId, boundedTtl);
+            }
+          else
+            {
+              enb->SetTasamTxPowerPercent (cellId, effPower, txId, boundedTtl);
+            }
+
+          if (!act.cellSleep && enb->GetRrc () != nullptr)
+            {
+              std::vector<uint64_t> camImsis;
+              std::vector<uint64_t> sensorImsis;
+              for (const auto& ue : enb->GetRrc ()->GetUeMap ())
+                {
+                  if (ue.second == nullptr)
+                    {
+                      continue;
+                    }
+                  const uint64_t imsi = ue.second->GetImsi ();
+                  if (imsi >= 1 && imsi <= 3)
+                    {
+                      camImsis.push_back (imsi);
+                    }
+                  else if (imsi >= 4 && imsi <= 15)
+                    {
+                      sensorImsis.push_back (imsi);
+                    }
+                }
+              const uint16_t totalAttached =
+                  static_cast<uint16_t> (camImsis.size () + sensorImsis.size ());
+              if (totalAttached > 0)
+                {
+                  const uint16_t camShareBp =
+                      static_cast<uint16_t> (std::max (1000, std::min (9000, appliedState.prbAllocPct * 100)));
+                  const uint16_t camTotalBp = camImsis.empty () ? 0 : camShareBp;
+                  const uint16_t perCamDlBp =
+                      camImsis.empty () ? 0 : static_cast<uint16_t> (camTotalBp / camImsis.size ());
+                  const uint16_t remDlBp =
+                      (9500 > camTotalBp) ? static_cast<uint16_t> (9500 - camTotalBp) : 0;
+                  const uint16_t perSensDlBp = sensorImsis.empty ()
+                                                   ? 0
+                                                   : static_cast<uint16_t> (
+                                                         std::max<int> (50, remDlBp / sensorImsis.size ()));
+                  const uint16_t perSensUlBp = sensorImsis.empty ()
+                                                   ? 0
+                                                   : static_cast<uint16_t> (
+                                                         std::min<int> (2000, 8000 / sensorImsis.size ()));
+                  bool okPrep = true;
+                  for (uint64_t imsi : camImsis)
+                    {
+                      okPrep = enb->PrepareTasamSchedulerPolicy (
+                                   txId, imsi, perCamDlBp, 200,
+                                   static_cast<uint16_t> (appliedState.prbPriorityBp)) &&
+                               okPrep;
+                    }
+                  for (uint64_t imsi : sensorImsis)
+                    {
+                      okPrep = enb->PrepareTasamSchedulerPolicy (
+                                   txId, imsi, perSensDlBp, perSensUlBp, 2000) &&
+                               okPrep;
+                    }
+                  if (okPrep)
+                    {
+                      enb->CommitTasamSchedulerPolicy (
+                          txId, totalAttached, boundedTtl,
+                          static_cast<uint16_t> (appliedState.dlSymbolsBp));
+                    }
+                }
+            }
+        }
+    }
+}
+
+static void
+AsgardCameraRxCallback (uint32_t camIndex, Ptr<const Packet> packet, const Address&)
+{
+  if (camIndex >= 3 || packet == nullptr)
+    {
+      return;
+    }
+  g_asgardWindow.cameraRxBytes[camIndex] += packet->GetSize ();
+  if (packet->GetSize () >= 12)
+    {
+      SeqTsHeader seqTs;
+      packet->PeekHeader (seqTs);
+      const double delayMs = (Simulator::Now () - seqTs.GetTs ()).GetSeconds () * 1000.0;
+      if (std::isfinite (delayMs) && delayMs >= 0.0)
+        {
+          g_asgardWindow.cameraDelaysMs[camIndex].push_back (delayMs);
+        }
+    }
+}
+
+static void
+AsgardSensorTxCallback (Ptr<const Packet>)
+{
+  g_asgardWindow.sensorTxPkts++;
+}
+
+static void
+AsgardSensorRxCallback (Ptr<const Packet>, const Address&)
+{
+  g_asgardWindow.sensorRxPkts++;
+}
+
+static double
+AsgardComputeP95Ms (std::vector<double>& samples)
+{
+  if (samples.empty ())
+    {
+      return 9999.0;
+    }
+  std::sort (samples.begin (), samples.end ());
+  const size_t idx = static_cast<size_t> (
+      std::ceil (0.95 * static_cast<double> (samples.size ()))) - 1;
+  return samples[std::min (idx, samples.size () - 1)];
+}
+
+static std::string
+AsgardPhaseLabel (double tSimSec, const std::string& profileName, double simTime)
+{
+  if (profileName == "asgard_3phase_600s")
+    {
+      if (tSimSec <= 90.0 + 1e-6) return "warmup";
+      if (tSimSec <= 260.0 + 1e-6) return "A";
+      if (tSimSec <= 430.0 + 1e-6) return "B";
+      return "C";
+    }
+  if (profileName == "asgard_3phase_300s")
+    {
+      if (tSimSec <= 45.0 + 1e-6) return "warmup";
+      if (tSimSec <= 130.0 + 1e-6) return "A";
+      if (tSimSec <= 215.0 + 1e-6) return "B";
+      return "C";
+    }
+  if (profileName == "asgard_3phase_120s")
+    {
+      if (tSimSec <= 18.0 + 1e-6) return "warmup";
+      if (tSimSec <= 52.0 + 1e-6) return "A";
+      if (tSimSec <= 86.0 + 1e-6) return "B";
+      return "C";
+    }
+  if (profileName == "asgard_3phase_bench_30s")
+    {
+      if (tSimSec <= 4.5 + 1e-6) return "warmup";
+      if (tSimSec <= 13.0 + 1e-6) return "A";
+      if (tSimSec <= 21.5 + 1e-6) return "B";
+      return "C";
+    }
+  if (simTime >= 500.0)
+    {
+      if (tSimSec <= 90.0 + 1e-6) return "warmup";
+      if (tSimSec <= 260.0 + 1e-6) return "A";
+      if (tSimSec <= 430.0 + 1e-6) return "B";
+      return "C";
+    }
+  if (simTime >= 250.0)
+    {
+      if (tSimSec <= 45.0 + 1e-6) return "warmup";
+      if (tSimSec <= 130.0 + 1e-6) return "A";
+      if (tSimSec <= 215.0 + 1e-6) return "B";
+      return "C";
+    }
+  const double warmupEnd = simTime * 0.15;
+  const double aEnd = warmupEnd + simTime * 0.2833;
+  const double bEnd = aEnd + simTime * 0.2833;
+  if (tSimSec <= warmupEnd + 1e-6) return "warmup";
+  if (tSimSec <= aEnd + 1e-6) return "A";
+  if (tSimSec <= bEnd + 1e-6) return "B";
+  return "C";
+}
+
 static std::string
 NativeEvidenceVersion ()
 {
@@ -114,6 +547,7 @@ NativeSourceGeneration ()
 static void
 WriteArticleKpiRlf(uint64_t imsi, uint16_t cellId, double lastSinrValue)
 {
+  g_asgardWindow.rlfCount++;
   g_articleKpiRlfTrace << Simulator::Now().GetSeconds() << "," << imsi << "," << cellId << ","
                        << lastSinrValue << std::endl;
 }
@@ -131,6 +565,7 @@ WriteArticleKpiHandover(uint64_t imsi,
                         uint16_t targetCellId,
                         uint16_t rnti)
 {
+  g_asgardWindow.hoCount++;
   g_articleKpiHandoverTrace << Simulator::Now().GetSeconds() << "," << imsi << ","
                             << sourceCellId << "," << targetCellId << "," << rnti << std::endl;
 }
@@ -635,6 +1070,217 @@ TasamControlSnapshot (NetDeviceContainer devices, std::string filename,
     {
       Simulator::Schedule (Seconds (intervalSeconds), &TasamControlSnapshot,
                            devices, filename, intervalSeconds, stopSeconds);
+    }
+}
+
+void
+AsgardPerfStreamSnapshot (NetDeviceContainer mmWaveEnbDevs,
+                          energy::DeviceEnergyModelContainer deviceEModel,
+                          std::string filename,
+                          double periodSeconds,
+                          std::string profileName,
+                          double simTime)
+{
+  std::ofstream out (filename, std::ios_base::out | std::ios_base::app);
+  if (!out.is_open ())
+    {
+      NS_LOG_ERROR ("Can't open ASGARD perfStream trace " << filename);
+      return;
+    }
+
+  const int64_t tSimMs = Simulator::Now ().GetMilliSeconds ();
+  const double tSimSec = Simulator::Now ().GetSeconds ();
+  const std::string phase = AsgardPhaseLabel (tSimSec, profileName, simTime);
+
+  double camThr[3] = {0.0, 0.0, 0.0};
+  double camP95[3] = {9999.0, 9999.0, 9999.0};
+  for (int i = 0; i < 3; ++i)
+    {
+      camThr[i] = (static_cast<double> (g_asgardWindow.cameraRxBytes[i]) * 8.0) /
+                  (periodSeconds * 1e6);
+      camP95[i] = AsgardComputeP95Ms (g_asgardWindow.cameraDelaysMs[i]);
+      g_asgardWindow.cameraRxBytes[i] = 0;
+      g_asgardWindow.cameraDelaysMs[i].clear ();
+    }
+  const double camThrMin = std::min ({camThr[0], camThr[1], camThr[2]});
+  const double camP95Max = std::max ({camP95[0], camP95[1], camP95[2]});
+  const int camSlaMet = (camThrMin >= 25.0 && camP95Max <= 100.0) ? 1 : 0;
+
+  const uint64_t sensorTx = g_asgardWindow.sensorTxPkts;
+  const uint64_t sensorRx = g_asgardWindow.sensorRxPkts;
+  const double sensorDelivery =
+      sensorTx > 0 ? std::min (1.0, static_cast<double> (sensorRx) / static_cast<double> (sensorTx))
+                   : 1.0;
+  g_asgardWindow.sensorTxPkts = 0;
+  g_asgardWindow.sensorRxPkts = 0;
+
+  double windowEnergyJ = 0.0;
+  double cellEnergyJ[3] = {0.0, 0.0, 0.0};
+  double cellPrbUtil[3] = {0.0, 0.0, 0.0};
+  uint16_t powerPct[3] = {100, 100, 100};
+  int cellSleep[3] = {0, 0, 0};
+  int dlSymbolsBp[3] = {10000, 10000, 10000};
+  for (uint32_t x = 0; x < mmWaveEnbDevs.GetN () && x < 3; ++x)
+    {
+      Ptr<MmWaveEnbNetDevice> enb = DynamicCast<MmWaveEnbNetDevice> (mmWaveEnbDevs.Get (x));
+      if (enb != nullptr)
+        {
+          const uint16_t cid = enb->GetCellId ();
+          powerPct[x] = enb->GetTasamTxPowerPercent ();
+          cellSleep[x] = (powerPct[x] == 0) ? 1 : 0;
+          cellPrbUtil[x] = MmWaveMacTrace::GetLastCellLoadFraction (cid);
+          if (cid <= 4)
+            {
+              dlSymbolsBp[x] = g_asgardCellState[cid].dlSymbolsBp;
+            }
+        }
+      if (x < deviceEModel.GetN ())
+        {
+          const double tot = deviceEModel.Get (x)->GetTotalEnergyConsumption ();
+          const double delta = std::max (0.0, tot - g_asgardWindow.prevEnergyByCell[x]);
+          g_asgardWindow.prevEnergyByCell[x] = tot;
+          cellEnergyJ[x] = delta;
+          windowEnergyJ += delta;
+        }
+    }
+  double transEnergyJ[3] = {0.0, 0.0, 0.0};
+  uint32_t switchCount[3] = {0, 0, 0};
+  uint32_t pingPongCount[3] = {0, 0, 0};
+  for (uint32_t x = 0; x < 3; ++x)
+    {
+      const uint16_t cid = static_cast<uint16_t> (x + 2);
+      if (cid <= 4)
+        {
+          transEnergyJ[x] = g_asgardPendingTransEnergyJ[cid];
+          switchCount[x] = g_asgardPendingSwitchCount[cid];
+          pingPongCount[x] = g_asgardPendingPingPongCount[cid];
+          g_asgardPendingTransEnergyJ[cid] = 0.0;
+          g_asgardPendingSwitchCount[cid] = 0;
+          g_asgardPendingPingPongCount[cid] = 0;
+          cellEnergyJ[x] += transEnergyJ[x];
+          windowEnergyJ += transEnergyJ[x];
+        }
+    }
+  g_asgardWindow.cumEnergyJ += windowEnergyJ;
+  const double windowPowerW = windowEnergyJ / periodSeconds;
+
+  const uint32_t hoWindow = g_asgardWindow.hoCount;
+  const uint32_t rlfWindow = g_asgardWindow.rlfCount;
+  g_asgardWindow.hoCount = 0;
+  g_asgardWindow.rlfCount = 0;
+
+  out << tSimMs << "," << phase << ","
+      << camThr[0] << "," << camThr[1] << "," << camThr[2] << "," << camThrMin << ","
+      << camP95[0] << "," << camP95[1] << "," << camP95[2] << "," << camP95Max << ","
+      << camSlaMet << ","
+      << sensorTx << "," << sensorRx << "," << sensorDelivery << ","
+      << windowEnergyJ << "," << g_asgardWindow.cumEnergyJ << "," << windowPowerW << ","
+      << powerPct[0] << "," << powerPct[1] << "," << powerPct[2] << ","
+      << hoWindow << "," << rlfWindow << ","
+      << cellPrbUtil[0] << "," << cellPrbUtil[1] << "," << cellPrbUtil[2] << ","
+      << dlSymbolsBp[0] << "," << dlSymbolsBp[1] << "," << dlSymbolsBp[2]
+      << std::endl;
+
+  if (g_asgardCtrlSockFd >= 0)
+    {
+      std::ostringstream req;
+      req << "{\"t_sim_ms\":" << tSimMs << ",\"phase\":\"" << phase << "\",\"cells\":{";
+      for (uint32_t x = 0; x < 3; ++x)
+        {
+          const uint16_t cid = static_cast<uint16_t> (x + 2);
+          const AsgardCellControlState& st = g_asgardCellState[cid];
+          if (x > 0) req << ",";
+          req << "\"" << cid << "\":{"
+              << "\"cam_imsi\":" << (x + 1)
+              << ",\"cam_thr_mbps\":" << camThr[x]
+              << ",\"cam_p95_ms\":" << camP95[x]
+              << ",\"prb_util\":" << cellPrbUtil[x]
+              << ",\"tx_power_pct\":" << powerPct[x]
+              << ",\"cell_sleep\":" << cellSleep[x]
+              << ",\"dl_symbols_bp\":" << st.dlSymbolsBp
+              << ",\"prb_alloc_pct\":" << st.prbAllocPct
+              << ",\"prb_priority_bp\":" << st.prbPriorityBp
+              << ",\"window_energy_j\":" << cellEnergyJ[x]
+              << ",\"transition_energy_j\":" << transEnergyJ[x]
+              << ",\"switch_count\":" << switchCount[x]
+              << ",\"ping_pong_count\":" << pingPongCount[x]
+              << "}";
+        }
+      req << "},\"sensor_delivery_ratio\":" << sensorDelivery
+          << ",\"sensor_tx_pkts\":" << sensorTx
+          << ",\"sensor_rx_pkts\":" << sensorRx
+          << "}";
+      std::string resp;
+      if (!AsgardExchangeJsonLine (req.str (), resp))
+        {
+          NS_FATAL_ERROR ("ASGARD control socket disconnected at t_sim_ms=" << tSimMs);
+        }
+      int64_t txIdRaw = static_cast<int64_t> (tSimMs);
+      int64_t ttlMsRaw = 5000;
+      AsgardExtractIntField (resp, "tx_id", txIdRaw);
+      AsgardExtractIntField (resp, "ttl_ms", ttlMsRaw);
+      const uint64_t txId = txIdRaw > 0 ? static_cast<uint64_t> (txIdRaw) : 1ULL;
+      const uint32_t ttlMs = ttlMsRaw >= 1500 ? static_cast<uint32_t> (ttlMsRaw) : 5000U;
+
+      std::vector<std::pair<uint16_t, AsgardCellControlState>> parsedActions;
+      for (uint16_t cid = 2; cid <= 4; ++cid)
+        {
+          std::string cellScope;
+          if (!AsgardExtractCellObject (resp, cid, cellScope))
+            {
+              continue;
+            }
+          AsgardCellControlState nextState = g_asgardCellState[cid];
+          int64_t val = 0;
+          if (AsgardExtractIntField (cellScope, "tx_power_pct", val))
+            nextState.txPowerPct = static_cast<int> (val);
+          if (AsgardExtractIntField (cellScope, "cell_sleep", val))
+            nextState.cellSleep = static_cast<int> (val ? 1 : 0);
+          if (AsgardExtractIntField (cellScope, "prb_alloc_pct", val))
+            nextState.prbAllocPct = static_cast<int> (val);
+          if (AsgardExtractIntField (cellScope, "dl_symbols_bp", val))
+            nextState.dlSymbolsBp = static_cast<int> (val);
+          if (AsgardExtractIntField (cellScope, "prb_priority_bp", val))
+            nextState.prbPriorityBp = static_cast<int> (val);
+          parsedActions.emplace_back (cid, nextState);
+        }
+      if (!parsedActions.empty ())
+        {
+          if (g_asgardControlDelayMs > 0)
+            {
+              Simulator::Schedule (MilliSeconds (g_asgardControlDelayMs),
+                                   &AsgardApplyParsedCellActions,
+                                   mmWaveEnbDevs, txId, ttlMs, parsedActions);
+            }
+          else
+            {
+              AsgardApplyParsedCellActions (mmWaveEnbDevs, txId, ttlMs, std::move (parsedActions));
+            }
+        }
+    }
+
+  const double next = tSimSec + periodSeconds;
+  if (next <= simTime + 1e-6)
+    {
+      Simulator::Schedule (Seconds (periodSeconds), &AsgardPerfStreamSnapshot,
+                           mmWaveEnbDevs, deviceEModel, filename, periodSeconds, profileName, simTime);
+    }
+}
+
+void
+ScheduleEnergySnapshotPeriodic (int nodeIndex,
+                                std::string filename,
+                                Ptr<energy::DeviceEnergyModel> model,
+                                Ptr<MmWaveEnbNetDevice> enb,
+                                double periodSeconds,
+                                double simTime)
+{
+  EnergyConsumptionSnapshot (nodeIndex, filename, model, enb);
+  const double next = Simulator::Now ().GetSeconds () + periodSeconds;
+  if (next <= simTime + 1e-6)
+    {
+      Simulator::Schedule (Seconds (periodSeconds), &ScheduleEnergySnapshotPeriodic,
+                           nodeIndex, filename, model, enb, periodSeconds, simTime);
     }
 }
 
@@ -1182,6 +1828,66 @@ BuildRanPressureStages(const std::string& profileName)
       };
     }
 
+  if (profileName == "asgard_3phase_600s")
+    {
+      return {
+          {"warmup_medium", 90.0, 1.05, 1.0, 0.0},
+          {"phase_a_low", 170.0, 1.00, 0.50, 0.0},
+          {"phase_b_high_1", 35.0, 1.40, 1.80, 0.0},
+          {"phase_b_burst_1", 20.0, 1.85, 2.20, 0.0},
+          {"phase_b_high_2", 35.0, 1.40, 1.80, 0.0},
+          {"phase_b_burst_2", 20.0, 1.85, 2.20, 0.0},
+          {"phase_b_high_3", 40.0, 1.40, 1.80, 0.0},
+          {"phase_b_burst_3", 20.0, 1.85, 2.20, 0.0},
+          {"phase_c_recovery", 170.0, 1.00, 0.50, 0.0},
+      };
+    }
+
+  if (profileName == "asgard_3phase_300s")
+    {
+      return {
+          {"warmup_medium", 45.0, 1.05, 1.0, 0.0},
+          {"phase_a_low", 85.0, 1.00, 0.50, 0.0},
+          {"phase_b_high_1", 17.5, 1.40, 1.80, 0.0},
+          {"phase_b_burst_1", 10.0, 1.85, 2.20, 0.0},
+          {"phase_b_high_2", 17.5, 1.40, 1.80, 0.0},
+          {"phase_b_burst_2", 10.0, 1.85, 2.20, 0.0},
+          {"phase_b_high_3", 20.0, 1.40, 1.80, 0.0},
+          {"phase_b_burst_3", 10.0, 1.85, 2.20, 0.0},
+          {"phase_c_recovery", 85.0, 1.00, 0.50, 0.0},
+      };
+    }
+
+  if (profileName == "asgard_3phase_120s")
+    {
+      return {
+          {"warmup_medium", 18.0, 1.05, 1.0, 0.0},
+          {"phase_a_low", 34.0, 1.00, 0.50, 0.0},
+          {"phase_b_high_1", 7.0, 1.40, 1.80, 0.0},
+          {"phase_b_burst_1", 4.0, 1.85, 2.20, 0.0},
+          {"phase_b_high_2", 7.0, 1.40, 1.80, 0.0},
+          {"phase_b_burst_2", 4.0, 1.85, 2.20, 0.0},
+          {"phase_b_high_3", 8.0, 1.40, 1.80, 0.0},
+          {"phase_b_burst_3", 4.0, 1.85, 2.20, 0.0},
+          {"phase_c_recovery", 34.0, 1.00, 0.50, 0.0},
+      };
+    }
+
+  if (profileName == "asgard_3phase_bench_30s")
+    {
+      return {
+          {"warmup_medium", 4.5, 1.05, 1.0, 0.0},
+          {"phase_a_low", 8.5, 1.00, 0.50, 0.0},
+          {"phase_b_high_1", 2.0, 1.40, 1.80, 0.0},
+          {"phase_b_burst_1", 1.0, 1.85, 2.20, 0.0},
+          {"phase_b_high_2", 2.0, 1.40, 1.80, 0.0},
+          {"phase_b_burst_2", 1.0, 1.85, 2.20, 0.0},
+          {"phase_b_high_3", 1.5, 1.40, 1.80, 0.0},
+          {"phase_b_burst_3", 1.0, 1.85, 2.20, 0.0},
+          {"phase_c_recovery", 8.5, 1.00, 0.50, 0.0},
+      };
+    }
+
   NS_LOG_UNCOND("[RAN_PRESSURE] profile '" << profileName << "' not recognized; disabling offered-load staging");
   return {};
 }
@@ -1226,18 +1932,20 @@ ApplyRanPressureStage(const RanPressureStage stage,
                       uint32_t backgroundBaseIntervalUs,
                       uint32_t vehicleBasePacketSizeBytes,
                       uint32_t vehicleBaseIntervalUs,
+                      const std::vector<double> cameraJitterFactors,
                       uint32_t cycleIndex)
 {
-  uint32_t cameraIntervalUs =
-      ClampIntervalUs(cameraBaseIntervalUs / std::max(stage.cameraRateMultiplier, 0.1));
   uint32_t backgroundIntervalUs =
       ClampIntervalUs(backgroundBaseIntervalUs / std::max(stage.backgroundRateMultiplier, 0.1));
   uint32_t vehicleIntervalUs =
       ClampIntervalUs(vehicleBaseIntervalUs / std::max(stage.vehicleRateMultiplier, 0.1));
 
-  for (const auto& client : cameraClients)
+  for (size_t i = 0; i < cameraClients.size(); ++i)
     {
-      ApplyUdpClientShape(client, cameraBasePacketSizeBytes, cameraIntervalUs);
+      const double jitter = (i < cameraJitterFactors.size()) ? cameraJitterFactors[i] : 1.0;
+      const double effMult = std::max(0.1, stage.cameraRateMultiplier * jitter);
+      const uint32_t cameraIntervalUs = ClampIntervalUs(cameraBaseIntervalUs / effMult);
+      ApplyUdpClientShape(cameraClients[i], cameraBasePacketSizeBytes, cameraIntervalUs);
     }
 
   for (const auto& client : backgroundClients)
@@ -1258,12 +1966,9 @@ ApplyRanPressureStage(const RanPressureStage stage,
                                         << stage.backgroundRateMultiplier
                                         << " vehicle_multiplier="
                                         << stage.vehicleRateMultiplier
-                                        << " camera_interval_us=" << cameraIntervalUs
                                         << " background_interval_us=" << backgroundIntervalUs
-                                        << " vehicle_interval_us=" << vehicleIntervalUs
                                         << " camera_packet_bytes=" << cameraBasePacketSizeBytes
-                                        << " background_packet_bytes=" << backgroundBasePacketSizeBytes
-                                        << " vehicle_packet_bytes=" << vehicleBasePacketSizeBytes);
+                                        << " background_packet_bytes=" << backgroundBasePacketSizeBytes);
 }
 
 static void
@@ -1277,6 +1982,8 @@ ScheduleRanPressureProfile(const std::vector<RanPressureStage>& stages,
                            uint32_t backgroundBaseIntervalUs,
                            uint32_t vehicleBasePacketSizeBytes,
                            uint32_t vehicleBaseIntervalUs,
+                           Ptr<UniformRandomVariable> jitterRng,
+                           double jitterFraction,
                            double simTime)
 {
   if (stages.empty())
@@ -1301,6 +2008,15 @@ ScheduleRanPressureProfile(const std::vector<RanPressureStage>& stages,
               break;
             }
 
+          std::vector<double> camJitters(cameraClients.size(), 1.0);
+          if (jitterRng && jitterFraction > 0.0)
+            {
+              for (size_t i = 0; i < camJitters.size(); ++i)
+                {
+                  camJitters[i] = jitterRng->GetValue(1.0 - jitterFraction, 1.0 + jitterFraction);
+                }
+            }
+
           Simulator::Schedule(Seconds(scheduleAt),
                           &ApplyRanPressureStage,
                           stage,
@@ -1313,6 +2029,7 @@ ScheduleRanPressureProfile(const std::vector<RanPressureStage>& stages,
                           backgroundBaseIntervalUs,
                           vehicleBasePacketSizeBytes,
                           vehicleBaseIntervalUs,
+                          camJitters,
                           cycleIndex);
           scheduleAt += stage.durationSeconds;
         }
@@ -1347,39 +2064,48 @@ main(int argc, char *argv[]) {
   // The maximum Y coordinate of the scenario
   maxYAxis = 4000;
 
-  // Command line arguments
-  uint32_t ueCount = 20;
+  // Command line arguments (ASGARD defaults: 3 mmWave DUs, 3 cameras + 12 UL sensors, 0 vehicles, 0 pedestrians)
+  uint32_t ueCount = 0; // 0 = auto-compute: camera + sensor + vehicle + pedestrian
   uint32_t cameraUeCount = 3;
-  uint32_t vehicleUeCount = 5;
-  uint32_t mmWaveEnbNodeCount = 4;
-  double ueSpeedMin = 2.0;
-  double ueSpeedMax = 4.0;
-  double bearerStatsEpochMs = 100.0;
+  uint32_t sensorUeCount = 12;
+  uint32_t vehicleUeCount = 0;
+  uint32_t pedestrianUeCount = 0;
+  uint32_t mmWaveEnbNodeCount = 3;
+  double ueSpeedMin = 1.0;
+  double ueSpeedMax = 1.5;
+  double bearerStatsEpochMs = 1000.0;
   double bandwidthMHz = 100.0;
-  uint32_t cameraPacketSizeBytes = 1000;
-  uint32_t cameraPacketIntervalUs = 320;
+  uint32_t cameraPacketSizeBytes = 1200;
+  uint32_t cameraPacketIntervalUs = 320; // 30.0 Mbps base -> >=27 Mbps even at -10% CRN jitter
+  double cameraBitrateJitterPct = 10.0;
   uint32_t backgroundPacketSizeBytes = 128;
-  uint32_t backgroundPacketIntervalUs = 10000;
+  uint32_t backgroundPacketIntervalUs = 20000; // 50 pkt/s UL per sensor
   uint32_t vehiclePacketSizeBytes = 800;
   uint32_t vehiclePacketIntervalUs = 4000;
+  bool sensorUplinkMode = true;
+  uint32_t energySamplePeriodMs = 1000;
   bool enableTracesAfterAttach = false;
   bool useMcUeDevices = true;
-  // CMF campaign 2026-11-17: explicit RNG seed so that seeds 43/46/47 are
-  // genuine independent replications rather than directory-name labels.
   uint32_t cmfCampaignSeed = 1;
   CommandLine cmd;
-  cmd.AddValue("seed", "ns-3 RNG seed (CMF campaign replications)", cmfCampaignSeed);
-  cmd.AddValue("ueCount", "Total number of UE nodes to instantiate", ueCount);
-  cmd.AddValue("cameraUeCount", "Number of camera UEs from the start of the IMSI range", cameraUeCount);
-  cmd.AddValue("vehicleUeCount", "Number of vehicle UEs reserved at the end of the IMSI range", vehicleUeCount);
+  cmd.AddValue("seed", "ns-3 RNG run seed (CRN RngRun)", cmfCampaignSeed);
+  cmd.AddValue("ueCount", "Total number of UE nodes (0 = auto camera+sensor+vehicles+pedestrians)", ueCount);
+  cmd.AddValue("cameraUeCount", "Number of static 4K camera UEs", cameraUeCount);
+  cmd.AddValue("sensorUeCount", "Number of static periodic uplink mMTC sensor UEs", sensorUeCount);
+  cmd.AddValue("vehicles", "Number of vehicle UEs (ASGARD default: 0)", vehicleUeCount);
+  cmd.AddValue("vehicleUeCount", "Alias for --vehicles", vehicleUeCount);
+  cmd.AddValue("pedestrians", "Optional random-walk pedestrian UEs without SLA (ASGARD default: 0)", pedestrianUeCount);
   cmd.AddValue("mmWaveEnbNodes", "Number of mmWave eNB/gNB nodes", mmWaveEnbNodeCount);
-  cmd.AddValue("ueSpeedMin", "Minimum UE mobility speed in m/s", ueSpeedMin);
-  cmd.AddValue("ueSpeedMax", "Maximum UE mobility speed in m/s", ueSpeedMax);
+  cmd.AddValue("ueSpeedMin", "Minimum mobile UE speed in m/s", ueSpeedMin);
+  cmd.AddValue("ueSpeedMax", "Maximum mobile UE speed in m/s", ueSpeedMax);
   cmd.AddValue("bandwidthMHz", "mmWave carrier bandwidth in MHz", bandwidthMHz);
   cmd.AddValue("cameraPacketSizeBytes", "Camera downlink packet size in bytes", cameraPacketSizeBytes);
   cmd.AddValue("cameraPacketIntervalUs", "Camera downlink packet interval in microseconds", cameraPacketIntervalUs);
-  cmd.AddValue("backgroundPacketSizeBytes", "Background downlink packet size in bytes", backgroundPacketSizeBytes);
-  cmd.AddValue("backgroundPacketIntervalUs", "Background downlink packet interval in microseconds", backgroundPacketIntervalUs);
+  cmd.AddValue("cameraBitrateJitterPct", "CRN +/- percentage bitrate jitter per camera", cameraBitrateJitterPct);
+  cmd.AddValue("backgroundPacketSizeBytes", "Sensor/background packet size in bytes", backgroundPacketSizeBytes);
+  cmd.AddValue("backgroundPacketIntervalUs", "Sensor/background packet interval in microseconds", backgroundPacketIntervalUs);
+  cmd.AddValue("sensorUplinkMode", "If true, sensors send periodic uplink traffic to remoteHost", sensorUplinkMode);
+  cmd.AddValue("energySamplePeriodMs", "Mandatory 1s energy and perfStream sampling period in ms", energySamplePeriodMs);
   cmd.AddValue("vehiclePacketSizeBytes", "Vehicle downlink packet size in bytes", vehiclePacketSizeBytes);
   cmd.AddValue("vehiclePacketIntervalUs", "Vehicle downlink packet interval in microseconds", vehiclePacketIntervalUs);
   cmd.AddValue("bearerStatsEpochMs",
@@ -1388,14 +2114,46 @@ main(int argc, char *argv[]) {
   cmd.AddValue("enableTracesAfterAttach", "Enable mmWave traces after UE attach instead of before", enableTracesAfterAttach);
   bool nativeAggregatedEvidence = false;
   uint32_t nativeEvidencePeriodMs = 500;
+  std::string asgardControlSocket = "";
+  uint32_t controlDelayMs = 0;
   cmd.AddValue("nativeAggregatedEvidence", "Use compact native evidence without raw scheduler/SINR/X2 traces", nativeAggregatedEvidence);
   cmd.AddValue("nativeEvidencePeriodMs", "Compact native evidence period in milliseconds", nativeEvidencePeriodMs);
   cmd.AddValue("useMcUeDevices", "Use LTE-anchored multi-connectivity UE devices instead of mmWave-only UE devices", useMcUeDevices);
+  cmd.AddValue("asgardControlSocket", "Unix domain socket path for synchronous ASGARD 1s closed-loop control", asgardControlSocket);
+  cmd.AddValue("controlDelayMs", "Modeled Near-RT actuation delay in simulated ms", controlDelayMs);
+  cmd.AddValue("sleepTransitionEnergyJ", "Physical RF/PA transition energy (J) per CellSleep 0<->1 transition", g_asgardSleepTransitionEnergyJ);
+  cmd.AddValue("sleepWakeDelayMs", "Physical wake-up delay (t_sim_ms) on CellSleep 1->0", g_asgardSleepWakeDelayMs);
+  cmd.AddValue("reconfigSwitchEnergyJ", "Reconfiguration energy (J) on TxPower/PRB/DLSymbols change", g_asgardReconfigSwitchEnergyJ);
+  cmd.AddValue("pingPongPenaltyEnergyJ", "Extra physical energy (J) on consecutive TxPower/CellSleep reversal", g_asgardPingPongPenaltyEnergyJ);
   cmd.Parse(argc, argv);
 
-  // CMF campaign 2026-11-17: apply the requested RNG seed after Parse().
-  ns3::RngSeedManager::SetSeed(cmfCampaignSeed);
-  ns3::RngSeedManager::SetRun(1);
+  g_asgardControlDelayMs = controlDelayMs;
+  if (!asgardControlSocket.empty ())
+    {
+      AsgardConnectControlSocket (asgardControlSocket);
+    }
+
+  if (ueCount == 0)
+    {
+      ueCount = cameraUeCount + sensorUeCount + vehicleUeCount + pedestrianUeCount;
+    }
+  if (energySamplePeriodMs == 0)
+    {
+      energySamplePeriodMs = 1000;
+    }
+
+  // Canonical CRN seeding: fixed MRG32k3a seed=1, per-replication RngRun=cmfCampaignSeed.
+  ns3::RngSeedManager::SetSeed(1);
+  ns3::RngSeedManager::SetRun(cmfCampaignSeed);
+
+  Ptr<UniformRandomVariable> crnPosRng = CreateObject<UniformRandomVariable>();
+  crnPosRng->SetStream(1001);
+  Ptr<UniformRandomVariable> crnSensorPhaseRng = CreateObject<UniformRandomVariable>();
+  crnSensorPhaseRng->SetStream(1002);
+  Ptr<UniformRandomVariable> crnCamJitterRng = CreateObject<UniformRandomVariable>();
+  crnCamJitterRng->SetStream(1003);
+  Ptr<UniformRandomVariable> crnPedRng = CreateObject<UniformRandomVariable>();
+  crnPedRng->SetStream(1004);
 
   bool harqEnabled = true;
 
@@ -1724,10 +2482,12 @@ Config::SetDefault ("ns3::ThreeGppChannelConditionModel::UpdatePeriod",
 
   // Install Mobility Model
   Ptr <ListPositionAllocator> enbPositionAlloc = CreateObject<ListPositionAllocator>();
+  std::vector<Vector> mmWaveDuPositions;
 
   // We want a center with one LTE enb and one mmWave co-located in the same place
   enbPositionAlloc->Add(centerPosition);
   enbPositionAlloc->Add(centerPosition);
+  mmWaveDuPositions.push_back(centerPosition);
   double x, y;
   double nConstellation = nMmWaveEnbNodes - 1;
 
@@ -1735,7 +2495,9 @@ Config::SetDefault ("ns3::ThreeGppChannelConditionModel::UpdatePeriod",
   for (int8_t i = 0; i < nConstellation; ++i) {
       x = isd_cell * cos((2 * M_PI * i) / (nConstellation));
       y = isd_cell * sin((2 * M_PI * i) / (nConstellation));
-      enbPositionAlloc->Add(Vector(centerPosition.x + x, centerPosition.y + y, 3));
+      Vector duPos(centerPosition.x + x, centerPosition.y + y, 3);
+      enbPositionAlloc->Add(duPos);
+      mmWaveDuPositions.push_back(duPos);
     }
 
   MobilityHelper enbmobility;
@@ -1743,15 +2505,16 @@ Config::SetDefault ("ns3::ThreeGppChannelConditionModel::UpdatePeriod",
   enbmobility.SetPositionAllocator(enbPositionAlloc);
   enbmobility.Install(allEnbNodes);
 
-  // Cameras and virtual sensors are static network endpoints, while vehicle
-  // UEs move through the cells to trigger real handovers without forcing every
-  // UE into an expensive random-walk mobility model.
+  // Partition UEs: [0..camera) = static cameras; [camera..pedStart) = static UL sensors;
+  // [pedStart..vehicleStart) = optional pedestrians; [vehicleStart..N) = optional vehicles (default 0).
   uint32_t vehicleStartIndex = (vehicleUeCount >= ueNodes.GetN()) ? 0 : (ueNodes.GetN() - vehicleUeCount);
   uint32_t cameraStaticCount = std::min<uint32_t>(cameraUeCount, vehicleStartIndex);
-  uint32_t sensorStaticCount = (vehicleStartIndex > cameraStaticCount) ? (vehicleStartIndex - cameraStaticCount) : 0;
+  uint32_t remainingBeforeVehicle = (vehicleStartIndex > cameraStaticCount) ? (vehicleStartIndex - cameraStaticCount) : 0;
+  uint32_t sensorStaticCount = std::min<uint32_t>(sensorUeCount, remainingBeforeVehicle);
+  uint32_t pedestrianStartIndex = cameraStaticCount + sensorStaticCount;
 
   NodeContainer staticUeNodes;
-  for (uint32_t u = 0; u < vehicleStartIndex; ++u)
+  for (uint32_t u = 0; u < pedestrianStartIndex; ++u)
     {
       staticUeNodes.Add(ueNodes.Get(u));
     }
@@ -1761,26 +2524,31 @@ Config::SetDefault ("ns3::ThreeGppChannelConditionModel::UpdatePeriod",
       MobilityHelper staticUeMobility;
       Ptr<ListPositionAllocator> staticUePositionAlloc = CreateObject<ListPositionAllocator>();
 
-      for (uint32_t u = 0; u < vehicleStartIndex; ++u)
+      for (uint32_t u = 0; u < pedestrianStartIndex; ++u)
         {
           Vector position;
           if (u < cameraStaticCount)
             {
-              double angle = (2.0 * M_PI * static_cast<double>(u)) /
-                             std::max<uint32_t>(1, cameraStaticCount);
-              double radius = 180.0 + 35.0 * static_cast<double>(u % 2);
-              position = Vector(centerPosition.x + radius * std::cos(angle),
-                                centerPosition.y + radius * std::sin(angle),
+              const Vector duPos = mmWaveDuPositions[u % mmWaveDuPositions.size()];
+              double baseAngle = (2.0 * M_PI * static_cast<double>(u)) /
+                                 std::max<uint32_t>(1, cameraStaticCount);
+              double angle = baseAngle + crnPosRng->GetValue(-0.35, 0.35);
+              double radius = crnPosRng->GetValue(85.0, 145.0);
+              position = Vector(duPos.x + radius * std::cos(angle),
+                                duPos.y + radius * std::sin(angle),
                                 1.5);
             }
           else
             {
               uint32_t sensorIndex = u - cameraStaticCount;
-              double angle = (2.0 * M_PI * static_cast<double>(sensorIndex)) /
-                             std::max<uint32_t>(1, sensorStaticCount);
-              double radius = 220.0 + 25.0 * static_cast<double>(sensorIndex % 3);
-              position = Vector(centerPosition.x + radius * std::cos(angle + 0.35),
-                                centerPosition.y + radius * std::sin(angle + 0.35),
+              const Vector duPos = mmWaveDuPositions[sensorIndex % mmWaveDuPositions.size()];
+              uint32_t localIdx = sensorIndex / std::max<size_t>(1, mmWaveDuPositions.size());
+              uint32_t perDu = std::max<uint32_t>(1, (sensorStaticCount + mmWaveDuPositions.size() - 1) / mmWaveDuPositions.size());
+              double baseAngle = (2.0 * M_PI * static_cast<double>(localIdx)) / static_cast<double>(perDu);
+              double angle = baseAngle + crnPosRng->GetValue(-0.30, 0.30);
+              double radius = crnPosRng->GetValue(110.0, 190.0);
+              position = Vector(duPos.x + radius * std::cos(angle),
+                                duPos.y + radius * std::sin(angle),
                                 1.5);
             }
           staticUePositionAlloc->Add(position);
@@ -1789,6 +2557,34 @@ Config::SetDefault ("ns3::ThreeGppChannelConditionModel::UpdatePeriod",
       staticUeMobility.SetMobilityModel("ns3::ConstantPositionMobilityModel");
       staticUeMobility.SetPositionAllocator(staticUePositionAlloc);
       staticUeMobility.Install(staticUeNodes);
+    }
+
+  if (pedestrianStartIndex < vehicleStartIndex)
+    {
+      NodeContainer pedestrianUeNodes;
+      Ptr<ListPositionAllocator> pedestrianPositionAlloc = CreateObject<ListPositionAllocator>();
+      for (uint32_t u = pedestrianStartIndex; u < vehicleStartIndex; ++u)
+        {
+          pedestrianUeNodes.Add(ueNodes.Get(u));
+          double px = centerPosition.x + crnPedRng->GetValue(-450.0, 450.0);
+          double py = centerPosition.y + crnPedRng->GetValue(-450.0, 450.0);
+          pedestrianPositionAlloc->Add(Vector(px, py, 1.5));
+        }
+
+      std::ostringstream speedStr;
+      speedStr << "ns3::UniformRandomVariable[Min=" << ueSpeedMin << "|Max=" << ueSpeedMax << "]";
+      MobilityHelper pedMobility;
+      pedMobility.SetPositionAllocator(pedestrianPositionAlloc);
+      pedMobility.SetMobilityModel(
+          "ns3::RandomWalk2dMobilityModel",
+          "Mode", StringValue("Time"),
+          "Time", StringValue("5s"),
+          "Speed", StringValue(speedStr.str()),
+          "Bounds", RectangleValue(Rectangle(centerPosition.x - 550.0,
+                                             centerPosition.x + 550.0,
+                                             centerPosition.y - 550.0,
+                                             centerPosition.y + 550.0)));
+      pedMobility.Install(pedestrianUeNodes);
     }
 
   if (vehicleStartIndex < ueNodes.GetN())
@@ -2134,7 +2930,7 @@ Config::SetDefault ("ns3::ThreeGppChannelConditionModel::UpdatePeriod",
 
   if (enableEnergyCsvDump || enableVerboseRuntimeLogging)
     {
-      std::vector<std::ofstream> outFiles;
+      const double energyPeriodSeconds = static_cast<double>(energySamplePeriodMs) / 1000.0;
       if (enableEnergyCsvDump)
         {
           for (int x = 0; x < nMmWaveEnbNodes; ++x)
@@ -2146,8 +2942,7 @@ Config::SetDefault ("ns3::ThreeGppChannelConditionModel::UpdatePeriod",
               std::ofstream outFile;
               outFile.open (energyFileName.str (), std::ios_base::out | std::ios_base::trunc);
               outFile << "Time,NetEnergy,DiffEnergy,IdleSeconds,TxSeconds,DataSeconds,CtrlSeconds,TxPowerPercent,ActiveCell,PowerTransactionId,ModelTxPowerPercent,TasamTxPowerPercent,PowerLeaseFresh" << std::endl;
-
-              outFiles.push_back (std::move (outFile));
+              outFile.close ();
             }
         }
 
@@ -2156,36 +2951,17 @@ Config::SetDefault ("ns3::ThreeGppChannelConditionModel::UpdatePeriod",
           std::ostringstream filename;
           filename << (energyOutputDir.empty () ? std::string (".") : energyOutputDir)
                    << "/energyfilecell" << x + 2 << ".csv";
-          // Keep a bounded, comparable corpus: one cumulative sample every
-          // simTime/12 plus a final sample strictly before
-          // Simulator::Stop(simTime) (ns-3 does not guarantee that an event
-          // scheduled at the exact stop timestamp will run first).  The
-          // final row is what lets the validator integrate the whole
-          // post-warmup window instead of stopping one interval early.
-          constexpr uint32_t energySampleCount = 12;
-          // CMF campaign 2026-11-17: also sample exactly at the 18 s warm-up
-          // boundary so the evaluation window [18, 120] s can be integrated
-          // from native cumulative joules with no interpolation.
-          constexpr double cmfWarmupBoundaryS = 18.0;
-          Simulator::Schedule (
-              Seconds (cmfWarmupBoundaryS),
-              &EnergyConsumptionSnapshot,
-              x,
-              filename.str (),
-              deviceEModel.Get (x),
-              DynamicCast<MmWaveEnbNetDevice> (mmWaveEnbDevs.Get (x)));
-          for (uint32_t sample = 1; sample <= energySampleCount; ++sample)
+          if (enableEnergyCsvDump)
             {
-              const double sampleTime = sample < energySampleCount
-                  ? simTime * static_cast<double> (sample) / energySampleCount
-                  : std::max (0.0, simTime - 0.1);
               Simulator::Schedule (
-                  Seconds (sampleTime),
-                  &EnergyConsumptionSnapshot,
+                  MilliSeconds (energySamplePeriodMs),
+                  &ScheduleEnergySnapshotPeriodic,
                   x,
                   filename.str (),
                   deviceEModel.Get (x),
-                  DynamicCast<MmWaveEnbNetDevice> (mmWaveEnbDevs.Get (x)));
+                  DynamicCast<MmWaveEnbNetDevice> (mmWaveEnbDevs.Get (x)),
+                  energyPeriodSeconds,
+                  simTime);
             }
           if (enableVerboseRuntimeLogging)
             {
@@ -2197,18 +2973,39 @@ Config::SetDefault ("ns3::ThreeGppChannelConditionModel::UpdatePeriod",
         }
     }
 
-  // Install and start applications
-  // On the remoteHost there is UDP OnOff Application
+  const std::string asgardPerfStreamFile = energyOutputDir.empty ()
+                                               ? std::string ("AsgardPerfStream1s.csv")
+                                               : energyOutputDir + "/AsgardPerfStream1s.csv";
+  {
+    std::ofstream perfHeader (asgardPerfStreamFile, std::ios_base::out | std::ios_base::trunc);
+    perfHeader << "t_sim_ms,phase,cam1_thr_mbps,cam2_thr_mbps,cam3_thr_mbps,cam_thr_min_mbps,"
+                  "cam1_p95_ms,cam2_p95_ms,cam3_p95_ms,cam_p95_max_ms,cam_sla_met,"
+                  "sensor_tx_pkts,sensor_rx_pkts,sensor_delivery_ratio,"
+                  "window_energy_j,cum_energy_j,window_power_w,"
+                  "du2_power_pct,du3_power_pct,du4_power_pct,"
+                  "ho_window_count,rlf_window_count,"
+                  "du2_prb_util,du3_prb_util,du4_prb_util,"
+                  "du2_dl_symbols_bp,du3_dl_symbols_bp,du4_dl_symbols_bp"
+               << std::endl;
+  }
+  const double perfPeriodSeconds = static_cast<double>(energySamplePeriodMs) / 1000.0;
+  Simulator::Schedule (MilliSeconds (energySamplePeriodMs),
+                       &AsgardPerfStreamSnapshot,
+                       mmWaveEnbDevs,
+                       deviceEModel,
+                       asgardPerfStreamFile,
+                       perfPeriodSeconds,
+                       ranPressureProfile,
+                       simTime);
 
+  // Install and start applications
   uint16_t portUdp = 60000;
   Address sinkLocalAddressUdp(InetSocketAddress(Ipv4Address::GetAny(), portUdp));
   PacketSinkHelper sinkHelperUdp("ns3::UdpSocketFactory", sinkLocalAddressUdp);
-  AddressValue serverAddressUdp(InetSocketAddress(remoteHostAddr, portUdp));
 
   ApplicationContainer sinkApp;
   sinkApp.Add(sinkHelperUdp.Install(remoteHost));
 
-  ApplicationContainer clientApp;
   std::vector<Ptr<UdpClient>> cameraClients;
   std::vector<Ptr<UdpClient>> backgroundClients;
   std::vector<Ptr<UdpClient>> vehicleClients;
@@ -2220,43 +3017,97 @@ Config::SetDefault ("ns3::ThreeGppChannelConditionModel::UpdatePeriod",
   const uint32_t vehicleBaseIntervalUs = vehiclePacketIntervalUs;
 
   for (uint32_t u = 0; u < ueNodes.GetN(); ++u) {
-      // Full traffic
-      PacketSinkHelper dlPacketSinkHelper("ns3::UdpSocketFactory",
-                                           InetSocketAddress(Ipv4Address::GetAny(), 1234));
-      sinkApp.Add(dlPacketSinkHelper.Install(ueNodes.Get(u)));
-      UdpClientHelper dlClient(ueIpIface.GetAddress(u), 1234);
-      dlClient.SetAttribute("MaxPackets", UintegerValue(UINT32_MAX));
-      if (u < std::min<uint32_t>(cameraUeCount, ueNodes.GetN()))
+      if (u < cameraStaticCount)
         {
+          PacketSinkHelper dlPacketSinkHelper("ns3::UdpSocketFactory",
+                                               InetSocketAddress(Ipv4Address::GetAny(), 1234));
+          ApplicationContainer camSink = dlPacketSinkHelper.Install(ueNodes.Get(u));
+          sinkApp.Add(camSink);
+          Ptr<PacketSink> sinkPtr = DynamicCast<PacketSink>(camSink.Get(0));
+          if (sinkPtr && u < 3)
+            {
+              sinkPtr->TraceConnectWithoutContext("Rx", MakeBoundCallback(&AsgardCameraRxCallback, u));
+            }
+          UdpClientHelper dlClient(ueIpIface.GetAddress(u), 1234);
+          dlClient.SetAttribute("MaxPackets", UintegerValue(UINT32_MAX));
           dlClient.SetAttribute("Interval", TimeValue(MicroSeconds(cameraBaseIntervalUs)));
           dlClient.SetAttribute("PacketSize", UintegerValue(cameraBasePacketSizeBytes));
-        }
-      else if (u >= vehicleStartIndex)
-        {
-          dlClient.SetAttribute("Interval", TimeValue(MicroSeconds(vehicleBaseIntervalUs)));
-          dlClient.SetAttribute("PacketSize", UintegerValue(vehicleBasePacketSizeBytes));
-        }
-      else
-        {
-          dlClient.SetAttribute("Interval", TimeValue(MicroSeconds(backgroundBaseIntervalUs)));
-          dlClient.SetAttribute("PacketSize", UintegerValue(backgroundBasePacketSizeBytes));
-        }
-      ApplicationContainer installedClient = dlClient.Install(remoteHost);
-      clientApp.Add(installedClient);
-      Ptr<UdpClient> udpClient = DynamicCast<UdpClient>(installedClient.Get(0));
-      if (udpClient)
-        {
-          if (u < std::min<uint32_t>(cameraUeCount, ueNodes.GetN()))
+          ApplicationContainer installedClient = dlClient.Install(remoteHost);
+          installedClient.Start(MilliSeconds(100));
+          installedClient.Stop(Seconds(simTime - 0.01));
+          Ptr<UdpClient> udpClient = DynamicCast<UdpClient>(installedClient.Get(0));
+          if (udpClient)
             {
               cameraClients.push_back(udpClient);
             }
-          else if (u >= vehicleStartIndex)
+        }
+      else if (u < pedestrianStartIndex && sensorUplinkMode)
+        {
+          // Static mMTC sensor: periodic Uplink to remoteHost on port 60000 + u
+          uint16_t sensorPort = static_cast<uint16_t>(60000 + 1 + u);
+          PacketSinkHelper ulSensorSinkHelper("ns3::UdpSocketFactory",
+                                              InetSocketAddress(Ipv4Address::GetAny(), sensorPort));
+          ApplicationContainer ulSink = ulSensorSinkHelper.Install(remoteHost);
+          sinkApp.Add(ulSink);
+          Ptr<PacketSink> sinkPtr = DynamicCast<PacketSink>(ulSink.Get(0));
+          if (sinkPtr)
+            {
+              sinkPtr->TraceConnectWithoutContext("Rx", MakeCallback(&AsgardSensorRxCallback));
+            }
+          UdpClientHelper ulClient(remoteHostAddr, sensorPort);
+          ulClient.SetAttribute("MaxPackets", UintegerValue(UINT32_MAX));
+          ulClient.SetAttribute("Interval", TimeValue(MicroSeconds(backgroundBaseIntervalUs)));
+          ulClient.SetAttribute("PacketSize", UintegerValue(backgroundBasePacketSizeBytes));
+          ApplicationContainer installedClient = ulClient.Install(ueNodes.Get(u));
+          uint64_t phaseOffsetUs = static_cast<uint64_t>(
+              crnSensorPhaseRng->GetValue(0.0, static_cast<double>(backgroundBaseIntervalUs)));
+          installedClient.Start(MilliSeconds(100) + MicroSeconds(phaseOffsetUs));
+          installedClient.Stop(Seconds(simTime - 0.01));
+          Ptr<UdpClient> udpClient = DynamicCast<UdpClient>(installedClient.Get(0));
+          if (udpClient)
+            {
+              udpClient->TraceConnectWithoutContext("Tx", MakeCallback(&AsgardSensorTxCallback));
+              backgroundClients.push_back(udpClient);
+            }
+        }
+      else if (u >= vehicleStartIndex)
+        {
+          PacketSinkHelper dlPacketSinkHelper("ns3::UdpSocketFactory",
+                                               InetSocketAddress(Ipv4Address::GetAny(), 1234));
+          sinkApp.Add(dlPacketSinkHelper.Install(ueNodes.Get(u)));
+          UdpClientHelper dlClient(ueIpIface.GetAddress(u), 1234);
+          dlClient.SetAttribute("MaxPackets", UintegerValue(UINT32_MAX));
+          dlClient.SetAttribute("Interval", TimeValue(MicroSeconds(vehicleBaseIntervalUs)));
+          dlClient.SetAttribute("PacketSize", UintegerValue(vehicleBasePacketSizeBytes));
+          ApplicationContainer installedClient = dlClient.Install(remoteHost);
+          installedClient.Start(MilliSeconds(100));
+          installedClient.Stop(Seconds(simTime - 0.01));
+          Ptr<UdpClient> udpClient = DynamicCast<UdpClient>(installedClient.Get(0));
+          if (udpClient)
             {
               vehicleClients.push_back(udpClient);
             }
-          else
+        }
+      else
+        {
+          // Pedestrian or legacy downlink background UE (excluded from SLA metrics)
+          PacketSinkHelper dlPacketSinkHelper("ns3::UdpSocketFactory",
+                                               InetSocketAddress(Ipv4Address::GetAny(), 1234));
+          sinkApp.Add(dlPacketSinkHelper.Install(ueNodes.Get(u)));
+          UdpClientHelper dlClient(ueIpIface.GetAddress(u), 1234);
+          dlClient.SetAttribute("MaxPackets", UintegerValue(UINT32_MAX));
+          dlClient.SetAttribute("Interval", TimeValue(MicroSeconds(backgroundBaseIntervalUs)));
+          dlClient.SetAttribute("PacketSize", UintegerValue(backgroundBasePacketSizeBytes));
+          ApplicationContainer installedClient = dlClient.Install(remoteHost);
+          installedClient.Start(MilliSeconds(100));
+          installedClient.Stop(Seconds(simTime - 0.01));
+          if (!sensorUplinkMode)
             {
-              backgroundClients.push_back(udpClient);
+              Ptr<UdpClient> udpClient = DynamicCast<UdpClient>(installedClient.Get(0));
+              if (udpClient)
+                {
+                  backgroundClients.push_back(udpClient);
+                }
             }
         }
     }
@@ -2272,18 +3123,14 @@ Config::SetDefault ("ns3::ThreeGppChannelConditionModel::UpdatePeriod",
       backgroundBaseIntervalUs,
       vehicleBasePacketSizeBytes,
       vehicleBaseIntervalUs,
+      crnCamJitterRng,
+      cameraBitrateJitterPct / 100.0,
       simTime);
 
   // Start applications
-
   sinkApp.Start (Seconds (0));
 
-  clientApp.Start(MilliSeconds(100));
-  clientApp.Stop(Seconds(simTime - 0.1));
-
-  struct timeval time_now{};
-  gettimeofday(&time_now, nullptr);
-  uint64_t t_startTime_simid = (time_now.tv_sec * 1000) + (time_now.tv_usec / 1000);
+  uint64_t t_startTime_simid = static_cast<uint64_t>(cmfCampaignSeed);
   if (enablePositionCsvDump)
     {
       std::string ue_poss_out = "ue_position.txt";
@@ -2312,7 +3159,7 @@ Config::SetDefault ("ns3::ThreeGppChannelConditionModel::UpdatePeriod",
   bool run = true;
   if (run) {
       NS_LOG_UNCOND("Simulation time is " << simTime << " seconds ");
-      Simulator::Stop(Seconds(simTime));
+      Simulator::Stop(Seconds(simTime + 0.001));
       NS_LOG_INFO("Run Simulation.");
       Simulator::Run();
       if (enableTraces)
@@ -2322,6 +3169,7 @@ Config::SetDefault ("ns3::ThreeGppChannelConditionModel::UpdatePeriod",
     }
 
   Simulator::Destroy();
+  AsgardCloseControlSocket();
   g_articleKpiRlfTrace.close();
   g_articleKpiRrcRejectTrace.close();
   g_articleKpiHandoverTrace.close();

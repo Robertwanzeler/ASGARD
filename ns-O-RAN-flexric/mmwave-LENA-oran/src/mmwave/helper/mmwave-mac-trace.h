@@ -61,6 +61,7 @@ class MmWaveMacTrace : public Object
      * Write the accumulated per-cell scheduler symbol counters.
      */
     static void WriteSchedCellLoadSummary();
+    static double GetLastCellLoadFraction(uint16_t cellId);
 
     /**
      * Callback used to trace the reception of a scheduling decision by the eNB and from the
@@ -89,6 +90,7 @@ class MmWaveMacTrace : public Object
     static std::map<std::pair<uint16_t, uint8_t>, std::pair<uint64_t, uint64_t>>
         m_schedCellLoadCounters;
     static std::map<std::pair<uint16_t, uint8_t>, uint64_t> m_schedCellLoadWindowStarts;
+    static std::map<uint16_t, double> m_lastCompletedCellLoad;
     static bool m_schedCellLoadHeaderWritten;
 };
 

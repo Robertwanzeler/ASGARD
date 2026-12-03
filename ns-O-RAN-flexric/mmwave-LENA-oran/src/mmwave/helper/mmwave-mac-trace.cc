@@ -42,6 +42,7 @@ std::string MmWaveMacTrace::m_schedCellLoadOutputFilename{};
 std::map<std::pair<uint16_t, uint8_t>, std::pair<uint64_t, uint64_t>>
     MmWaveMacTrace::m_schedCellLoadCounters{};
 std::map<std::pair<uint16_t, uint8_t>, uint64_t> MmWaveMacTrace::m_schedCellLoadWindowStarts{};
+std::map<uint16_t, double> MmWaveMacTrace::m_lastCompletedCellLoad{};
 bool MmWaveMacTrace::m_schedCellLoadHeaderWritten{false};
 
 MmWaveMacTrace::MmWaveMacTrace()
@@ -219,6 +220,11 @@ MmWaveMacTrace::AppendSchedCellLoadRow(uint16_t cellId,
                                        uint64_t dataSymbols,
                                        uint64_t availableSymbols)
 {
+    if (availableSymbols > 0)
+    {
+        const double frac = static_cast<double>(dataSymbols) / static_cast<double>(availableSymbols);
+        m_lastCompletedCellLoad[cellId] = std::max(0.0, std::min(1.0, frac));
+    }
     EnsureSchedCellLoadHeader();
     std::ofstream output(m_schedCellLoadOutputFilename.c_str(), std::ios_base::out | std::ios_base::app);
     if (!output.is_open())
@@ -228,6 +234,24 @@ MmWaveMacTrace::AppendSchedCellLoadRow(uint16_t cellId,
     }
     output << windowStart << "," << std::setprecision(12) << windowEnd << "," << cellId << ","
            << +componentCarrierId << "," << dataSymbols << "," << availableSymbols << std::endl;
+}
+
+double
+MmWaveMacTrace::GetLastCellLoadFraction(uint16_t cellId)
+{
+    auto it = m_schedCellLoadCounters.find({cellId, 0});
+    if (it != m_schedCellLoadCounters.end() && it->second.second >= 1000)
+    {
+        const double frac =
+            static_cast<double>(it->second.first) / static_cast<double>(it->second.second);
+        return std::max(0.0, std::min(1.0, frac));
+    }
+    auto prev = m_lastCompletedCellLoad.find(cellId);
+    if (prev != m_lastCompletedCellLoad.end())
+    {
+        return prev->second;
+    }
+    return 0.0;
 }
 
 } // namespace mmwave

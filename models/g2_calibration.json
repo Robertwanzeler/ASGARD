@@ -1,0 +1,9 @@
+{
+  "schema": "asgard.g2_calibration.v1",
+  "armd_tau": 0.6,
+  "gate_z_margin": 0.0,
+  "near_rt_budget_ms": 10.0,
+  "e_ref_j": 952.125,
+  "armd_ckpt_sha256": "c82ec248000cc535455699db203c755d110a4d6c3a5e8d106f9f024efd5c93e0",
+  "shadow_ckpt_sha256": "b3f8b76829b3dd459d3044fe226bfdfa1ff6c399755a22f35d068bf1b06682f6"
+}

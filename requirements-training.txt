@@ -1,0 +1,9 @@
+-r requirements-runtime.txt
+
+# Training-only dependencies. Keep this file separate from the runtime image.
+gymnasium==0.29.1
+matplotlib==3.10.6
+seaborn==0.13.2
+tensorboard==2.20.0
+torch==2.13.0
+tqdm==4.67.1

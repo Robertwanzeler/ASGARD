@@ -1,0 +1,76 @@
+{
+  "schema": "asgard.scenario.v1",
+  "framework": "ASGARD",
+  "topology": {
+    "lte_anchor_cell_id": 1,
+    "mmwave_du_cell_ids": [2, 3, 4],
+    "camera_ue_count": 3,
+    "camera_imsis": [1, 2, 3],
+    "sensor_ue_count": 12,
+    "sensor_imsi_range": [4, 15],
+    "sensor_direction": "uplink",
+    "vehicle_ue_count": 0,
+    "default_pedestrians": 0
+  },
+  "sampling": {
+    "energy_sample_period_ms": 1000,
+    "perf_stream_period_ms": 1000
+  },
+  "sla": {
+    "camera_throughput_min_mbps": 25.0,
+    "camera_p95_latency_max_ms": 100.0,
+    "sensor_delivery_min_ratio": 0.95
+  },
+  "physical_du_bounds": {
+    "tx_power_percent_min": 25,
+    "tx_power_percent_max": 100,
+    "prb_allocation_min_pct": 10,
+    "prb_allocation_max_pct": 100
+  },
+  "temporal_coupling": {
+    "sleep_transition_energy_j": 180.0,
+    "sleep_wake_delay_ms": 200,
+    "reconfig_switch_energy_j": 45.0,
+    "ping_pong_penalty_energy_j": 60.0
+  },
+  "profiles": {
+    "asgard_3phase_600s": {
+      "sim_time_s": 600,
+      "warmup_end_s": 90,
+      "phases": {
+        "warmup": [0, 90],
+        "A": [90, 260],
+        "B": [260, 430],
+        "C": [430, 600]
+      }
+    },
+    "asgard_3phase_300s": {
+      "sim_time_s": 300,
+      "warmup_end_s": 45,
+      "phases": {
+        "warmup": [0, 45],
+        "A": [45, 130],
+        "B": [130, 215],
+        "C": [215, 300]
+      }
+    },
+    "asgard_3phase_120s": {
+      "sim_time_s": 120,
+      "warmup_end_s": 18,
+      "phases": {
+        "warmup": [0, 18],
+        "A": [18, 52],
+        "B": [52, 86],
+        "C": [86, 120]
+      }
+    }
+  },
+  "parallel_slots": [
+    {"slot_id": "slot-0", "e2_term_port": 36421, "e2_xapp_port": 36422, "e2_local_port": 38470, "app_port_offset": 0},
+    {"slot_id": "slot-1", "e2_term_port": 36431, "e2_xapp_port": 36432, "e2_local_port": 38570, "app_port_offset": 100},
+    {"slot_id": "slot-2", "e2_term_port": 36441, "e2_xapp_port": 36442, "e2_local_port": 38670, "app_port_offset": 200},
+    {"slot_id": "slot-3", "e2_term_port": 36451, "e2_xapp_port": 36452, "e2_local_port": 38770, "app_port_offset": 300},
+    {"slot_id": "slot-4", "e2_term_port": 36461, "e2_xapp_port": 36462, "e2_local_port": 38870, "app_port_offset": 400},
+    {"slot_id": "slot-5", "e2_term_port": 36471, "e2_xapp_port": 36472, "e2_local_port": 38970, "app_port_offset": 500}
+  ]
+}

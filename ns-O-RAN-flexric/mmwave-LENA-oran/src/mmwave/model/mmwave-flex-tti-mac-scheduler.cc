@@ -287,6 +287,18 @@ MmWaveFlexTtiMacScheduler::ClearTasamPolicy(void)
 }
 
 void
+MmWaveFlexTtiMacScheduler::SetCellSleepMode(bool sleeping)
+{
+    m_cellSleepMode = sleeping;
+}
+
+bool
+MmWaveFlexTtiMacScheduler::IsCellSleepMode(void) const
+{
+    return m_cellSleepMode;
+}
+
+void
 MmWaveFlexTtiMacScheduler::RefreshTasamPolicy(void)
 {
     if (!m_activeTasamPolicy.empty() && Simulator::Now() >= m_tasamPolicyExpiry)
@@ -997,6 +1009,16 @@ MmWaveFlexTtiMacScheduler::DoSchedTriggerReq(
 
     // Process DL HARQ feedback
     RefreshHarqProcesses();
+
+    if (m_cellSleepMode)
+    {
+        TtiAllocInfo ulCtrlTti(ttiIdx, TtiAllocInfo::UL_slotAllocInfo, TtiAllocInfo::CTRL, 0);
+        ulCtrlTti.m_dci.m_numSym = 1;
+        ulCtrlTti.m_dci.m_symStart = m_phyMacConfig->GetSymbPerSlot() - 1;
+        ret.m_slotAllocInfo.m_ttiAllocInfo.push_back(ulCtrlTti);
+        m_macSchedSapUser->SchedConfigInd(ret);
+        return;
+    }
 
     // m_rlcBufferReq.sort (SortRlcBufferReq);     // sort list by RNTI
     //  number of DL/UL flows for new transmissions (not HARQ RETX)

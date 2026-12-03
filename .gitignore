@@ -5,14 +5,25 @@ __pycache__/
 *.so
 build/
 dist/
+ns-O-RAN-flexric/mmwave-LENA-oran/build*/
+flexric/build*/
 
-# Logs
+# Logs and sockets
 nohup.out
 *.log
 *.pid
+*.sock
+
+# Backup and throwaway files
+*.bak
+*.bak.*
+*.orig
+*.orig_*
+*.backup
 
 # Binary libraries
 flexric_lib/
+flexric_install_v1/
 
 # IDE
 .vscode/
@@ -24,6 +35,8 @@ flexric_lib/
 venv/
 env/
 drlexp/.venv/
+drlexp/.venv_train/
+.venv-graphsage/
 .pytest_cache/
 .mypy_cache/
 .ruff_cache/
@@ -39,14 +52,12 @@ htmlcov/
 
 # Runtime state and generated outputs
 /results/
+/results_*/
+/runs/
+/runs_*/
 !/runs/.gitkeep
-!/runs/existing_data/
-!/runs/article00/
-!/runs/experimentos_conflitos/
-/runs/**
-/runs/**/state_snapshot/
-/charts/*.csv
-/charts/*.png
+/state/
+/charts/
 /models/*.joblib
 /models/*.pt
 /models/**/*.joblib
@@ -55,29 +66,50 @@ htmlcov/
 /models/**/*.png
 /models/a3c/
 /models/sbilstm/
-/models/tasam_preliminary_20260730/
+/models/backup_*/
+/models/tasam_preliminary_*/
+/drlexp/models/
+
+# Root simulation traces (when run from root by mistake)
+/MmWaveSinrTime.txt
+/RxPacketTrace.txt
+/Dl*.txt
+/Ul*.txt
+/X2Stats.txt
+/CellIdStats*.txt
+/EnbHandover*.txt
+/UeHandover*.txt
+/EnbSched*
+/MmWaveSwitchStats.txt
+/Vehicle*.csv
+/ArticleKpi*.csv
+/Tasam*.csv
+/AsgardPerfStream1s.csv
+/E2NodeManifest.json
+/cu-cp-cell-*.txt
+/cu-up-cell-*.txt
+/du-cell-*.txt
+/energyfilecell*.csv
+/docker-test.txt
 
 # Scratch / throwaway scripts
 /teste.py
 /test_gate.py
+/comparison_*.png
+/comparison_*.pdf
 
 # Preserve text docs and dependency manifests
 *.txt
-!requirements.txt
-!requirements-dev.txt
+!requirements*.txt
 !README*.txt
 !models/*.txt
-carla/
-.venv-graphsage/
-.venv/
+!docs/**/*.txt
 
-# Local packaged dependencies and runtime captures
+# Heavy external dirs & secrets
+/carla/
 /carla_0.9.16.tar.gz
 /secrets.env
 /venv_graphsage.tar.gz
 /docs/-greenran-oran--master.zip
 /docs/.~lock.*
-/state/live_carla_real/
-
-# ns-3 upstream vanilla (sem customização; re-clonável de gitlab.com/nsnam/ns-3-dev)
 /ns3-base/

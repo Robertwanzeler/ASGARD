@@ -1,0 +1,156 @@
+{
+  "schema": "asgard.g3_offline_report.v3",
+  "device": "cuda",
+  "gamma": 0.95,
+  "iters": 200,
+  "baselines_surrogate": {
+    "train": {
+      "keep_current": {
+        "energy_over_eref": 0.9645928740501404,
+        "violation_hinge": 0.18413057923316956,
+        "violation_hard_rate": 0.30800655484199524,
+        "switch_rate": 0.0,
+        "ping_pong_rate": 0.0,
+        "gate_fallback_rate": 0.0,
+        "J_ref_reward": -1.8852458000183105
+      },
+      "a4_rule": {
+        "energy_over_eref": 1.0451326370239258,
+        "violation_hinge": 0.13676606118679047,
+        "violation_hard_rate": 0.2271241843700409,
+        "switch_rate": 0.8447712659835815,
+        "ping_pong_rate": 0.18660131096839905,
+        "gate_fallback_rate": 0.2271241843700409,
+        "J_ref_reward": -1.7607864141464233
+      }
+    },
+    "val": {
+      "keep_current": {
+        "energy_over_eref": 1.023667335510254,
+        "violation_hinge": 0.1307033896446228,
+        "violation_hard_rate": 0.2316630333662033,
+        "switch_rate": 0.0,
+        "ping_pong_rate": 0.0,
+        "gate_fallback_rate": 0.0,
+        "J_ref_reward": -1.6771843433380127
+      },
+      "a4_rule": {
+        "energy_over_eref": 1.0806440114974976,
+        "violation_hinge": 0.10916480422019958,
+        "violation_hard_rate": 0.1688453108072281,
+        "switch_rate": 0.8554829359054565,
+        "ping_pong_rate": 0.12962962687015533,
+        "gate_fallback_rate": 0.1688453108072281,
+        "J_ref_reward": -1.6539480686187744
+      }
+    }
+  },
+  "grid": [
+    {
+      "lam_s": 2.0,
+      "lam_pp": 0.05,
+      "best_iter": 180,
+      "val": {
+        "energy_over_eref": 1.090037226676941,
+        "violation_hinge": 0.10916480422019958,
+        "violation_hard_rate": 0.1688453108072281,
+        "switch_rate": 0.16158315539360046,
+        "ping_pong_rate": 0.022875817492604256,
+        "gate_fallback_rate": 0.1688453108072281,
+        "J_ref_reward": -1.640923023223877
+      },
+      "ckpt": "/home/robert/orange_nuclear/models/tasam/offline_lS2_lPP0.05.pt"
+    },
+    {
+      "lam_s": 2.0,
+      "lam_pp": 0.15,
+      "best_iter": 180,
+      "val": {
+        "energy_over_eref": 1.0896971225738525,
+        "violation_hinge": 0.10916480422019958,
+        "violation_hard_rate": 0.1688453108072281,
+        "switch_rate": 0.16122004389762878,
+        "ping_pong_rate": 0.01706608571112156,
+        "gate_fallback_rate": 0.1688453108072281,
+        "J_ref_reward": -1.6401108503341675
+      },
+      "ckpt": "/home/robert/orange_nuclear/models/tasam/offline_lS2_lPP0.15.pt"
+    },
+    {
+      "lam_s": 5.0,
+      "lam_pp": 0.05,
+      "best_iter": 120,
+      "val": {
+        "energy_over_eref": 1.0899443626403809,
+        "violation_hinge": 0.10916480422019958,
+        "violation_hard_rate": 0.1688453108072281,
+        "switch_rate": 0.1648511290550232,
+        "ping_pong_rate": 0.030137980356812477,
+        "gate_fallback_rate": 0.1688453108072281,
+        "J_ref_reward": -1.6414763927459717
+      },
+      "ckpt": "/home/robert/orange_nuclear/models/tasam/offline_lS5_lPP0.05.pt"
+    },
+    {
+      "lam_s": 5.0,
+      "lam_pp": 0.15,
+      "best_iter": 140,
+      "val": {
+        "energy_over_eref": 1.0897927284240723,
+        "violation_hinge": 0.10916480422019958,
+        "violation_hard_rate": 0.1688453108072281,
+        "switch_rate": 0.1648511290550232,
+        "ping_pong_rate": 0.018518518656492233,
+        "gate_fallback_rate": 0.1688453108072281,
+        "J_ref_reward": -1.6403952836990356
+      },
+      "ckpt": "/home/robert/orange_nuclear/models/tasam/offline_lS5_lPP0.15.pt"
+    },
+    {
+      "lam_s": 10.0,
+      "lam_pp": 0.05,
+      "best_iter": 200,
+      "val": {
+        "energy_over_eref": 1.0921696424484253,
+        "violation_hinge": 0.10916480422019958,
+        "violation_hard_rate": 0.1688453108072281,
+        "switch_rate": 0.21786493062973022,
+        "ping_pong_rate": 0.06245461106300354,
+        "gate_fallback_rate": 0.1688453108072281,
+        "J_ref_reward": -1.6473474502563477
+      },
+      "ckpt": "/home/robert/orange_nuclear/models/tasam/offline_lS10_lPP0.05.pt"
+    },
+    {
+      "lam_s": 10.0,
+      "lam_pp": 0.15,
+      "best_iter": 80,
+      "val": {
+        "energy_over_eref": 1.089881181716919,
+        "violation_hinge": 0.10916480422019958,
+        "violation_hard_rate": 0.1688453108072281,
+        "switch_rate": 0.1626724749803543,
+        "ping_pong_rate": 0.03159041330218315,
+        "gate_fallback_rate": 0.1688453108072281,
+        "J_ref_reward": -1.6414859294891357
+      },
+      "ckpt": "/home/robert/orange_nuclear/models/tasam/offline_lS10_lPP0.15.pt"
+    }
+  ],
+  "chosen": {
+    "lam_s": 2.0,
+    "lam_pp": 0.15,
+    "best_iter": 180,
+    "val": {
+      "energy_over_eref": 1.0896971225738525,
+      "violation_hinge": 0.10916480422019958,
+      "violation_hard_rate": 0.1688453108072281,
+      "switch_rate": 0.16122004389762878,
+      "ping_pong_rate": 0.01706608571112156,
+      "gate_fallback_rate": 0.1688453108072281,
+      "J_ref_reward": -1.6401108503341675
+    }
+  },
+  "c0_ckpt": "/home/robert/orange_nuclear/models/tasam/tasam_c0_offline.pt",
+  "c0_sha256": "293b05a182d518559a0a3291d8d72bcb205f287dc3fe5cde82fcb671b93ae70a"
+}

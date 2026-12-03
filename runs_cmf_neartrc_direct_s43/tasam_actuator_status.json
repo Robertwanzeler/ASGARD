@@ -1,1 +1,0 @@
-{"schema":"greenran.tasam_actuator_status.v2","state":"ready","reason":"e2_nodes_registered","ready":true,"nodes":3,"observed_nodes":[{"raw_node_id":872415232,"logical_cell_id":4},{"raw_node_id":855638016,"logical_cell_id":3},{"raw_node_id":838860800,"logical_cell_id":2}],"mapped_cells":[2,3,4],"missing_cells":[],"socket_path":"/tmp/greenran_e2_2364600/tasam_control.sock"}

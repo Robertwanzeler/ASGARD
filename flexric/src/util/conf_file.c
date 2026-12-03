@@ -133,6 +133,8 @@ void print_usage(const char* prog)
   printf("  -p         : path to the shared libs \n");
   printf("  -e         : per-campaign E2 SCTP port (default 36421)\n");
   printf("  -x         : per-campaign xApp/iApp SCTP port (default 36422)\n");
+  printf("  -e         : per-campaign E2 SCTP port (default 36421)\n");
+  printf("  -x         : per-campaign xApp/iApp SCTP port (default 36422)\n");
 }  
 
 int parse_args(int argc, char** argv, args_t* args)
@@ -301,6 +303,8 @@ void print_usage(void)
   printf("  -h         : print usage\n");
   printf("  -c         : path to the config file\n");
   printf("  -p         : path to the shared libs \n");
+  printf("  -e         : per-campaign E2 SCTP port (default 36421)\n");
+  printf("  -x         : per-campaign xApp/iApp SCTP port (default 36422)\n");
   printf(
       "\n");
   printf("Ex. -p /usr/local/lib/flexric/ -c /usr/local/etc/flexric/flexric.conf \n");
@@ -408,7 +412,7 @@ fr_args_t init_fr_args(int argc, char* argv[])
   load_default_val(&args);
   
   if(argc > 1){
-    assert(argc < 6 && "Only -h -c -p flags supported");
+    assert(argc < 32 && "Too many CLI arguments");
     assert(argv != NULL);
     parse_args(argc, argv, &args);
   }

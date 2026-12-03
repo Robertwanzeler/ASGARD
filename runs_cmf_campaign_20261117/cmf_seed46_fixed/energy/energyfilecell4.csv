@@ -1,5 +1,0 @@
-Time,NetEnergy,DiffEnergy,IdleSeconds,TxSeconds,DataSeconds,CtrlSeconds,TxPowerPercent,ActiveCell,PowerTransactionId,ModelTxPowerPercent,TasamTxPowerPercent,PowerLeaseFresh
-10,8188.05,8188.05,8.1635,1.12384,0,0.712669,100,1,0,100,100,0
-18,14767.8,6579.73,14.6842,2.03173,0,1.28406,100,1,0,100,100,0
-20,16392.9,1625.11,16.3204,2.25267,0,1.42691,100,1,0,100,100,0
-30,24403.3,8010.36,24.5367,3.32219,0,2.14115,100,1,0,100,100,0
