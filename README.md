@@ -1,182 +1,129 @@
-# ASGARD — Autonomous Sustainable Green RAN
+# ASGARD — Anticipatory Shadow-Gated O-RAN Conflict Mitigation
 
 ![CI](https://github.com/Robertwanzeler/ASGARD/actions/workflows/ci.yml/badge.svg)
-![versão](https://img.shields.io/badge/vers%C3%A3o-3.36-blue)
+![Gates](https://img.shields.io/badge/Gates-G0--G3%20v3%20Conclu%C3%ADdos-brightgreen)
+![Gate G4](https://img.shields.io/badge/Gate%20G4-test%2030%20seeds%20selado-blue)
 
 ## O que é o ASGARD
 
-O ASGARD é um **piloto O-RAN completo de autonomia energética**: um rApp (Non-RT RIC) orquestra aprendizado por reforço multi-agente (TA-SAM — SAC com atores Dirichlet e otimização *sharpness-aware*) que decide, epoch a epoch, a potência e o sleep de cada célula mmWave — e atua essa decisão via contratos versionados (`greenran.control.bundle v2/v3/v4`) em um xApp atuador que a traduz em **E2SM-RC nativo** no simulador ns-3.
+O **ASGARD (*Anticipatory Shadow-Gated O-RAN Conflict Mitigation*)** é um framework de mitigação preventiva e segura de conflitos entre múltiplas xApps no **Near-RT RIC** sobre simulação realista 5G mmWave no **ns-3.42** (`mmwave-LENA-oran`) integrado ao **FlexRIC 2.0.0**.
 
-É o **runtime ASGARD v10** sobre a plataforma GreenRAN: cadeia econômica de energia com escada (piso → 115%), contratos safe-probe, orçamento por DU e autochain systemd — tudo sob a mesma disciplina de evidência.
+xApps concorrentes — controle de potência de transmissão (**ES-TxPower**), desligamento de células (**ES-CellSleep**) e fatiamento de recursos (**Slicer-PRB**) — operam em laço fechado sobre métricas compartilhadas de rádio e energia, gerando **conflitos diretos, indiretos e implícitos**. Enquanto arquiteturas reativas tradicionais (**CMF**) atuam apenas *após* detectar degradação de KPI, o ASGARD antecipa conflitos indiretos via **GNN (ARMDGraphSAGE)**, avalia candidatos em um **Shadow Ensemble** calibrado por incerteza e aplica um **Fail-Closed Gate** determinístico antes de qualquer atuação na RAN.
 
-O que o distingue não é a IA, mas a **arquitetura de segurança que a cerca**: juiz determinístico, guardiã ARMD que só escala severidade, escudo de SLA por UE, transações fail-closed com TTL e fallback `FULL_POWER`, e uma cadeia de promoção **shadow → gate manual → canário 10% → controle**. Nenhuma transição vale sem evidência nativa: PDCP real, ack E2, readback do rádio e auditoria assinada (sha256).
+- **Relatório Técnico Completo (G0 → G3 v3):** [docs/asgard_relatorio_tecnico_v3.md](docs/asgard_relatorio_tecnico_v3.md)
+- **Fluxograma Interativo da Arquitetura:** [docs/asgard_architecture_flowchart.html](docs/asgard_architecture_flowchart.html)
 
-## O que ele faz
+---
 
-1. **Fecha o loop O-RAN completo** — KPM (CU-CP/CU-UP/DU) sobem do ns-3 pelo E2/SCTP real; a decisão desce pelo E2 até o rádio. Nada é mock.
-2. **Decide com MARL, executa com contrato** — potência 25–100% (quantização de 5%), sleep por DU (`SLEEP_COMMIT`), envelope de símbolos DL discricionários, reserva GBR veicular no scheduler.
-3. **Protege por construção** — escudo de SLA por UE (pode forçar 100%), piso SLA-only em máquina de estados, envelope dinâmico com ledger assinado, guarda `real_only` (proíbe proxy/stale).
-4. **Promove política com disciplina** — shadow (não atua) → readiness `shadow_outperforming` → aprovação manual com expiração → canário 10% com rollback → controle; medidor de aprendizado que só pontua decisão aplicada.
-5. **Audita tudo** — `TasamControlObservations.csv`, ack/readback nativos, `sleep_calibration_evidence.json`, contratos científicos validados na CI.
-6. **Experimenta com rigor** — arm runner de braços A/B (`rapp_only`, `combined`, `fixed_100_native`, `native_sleep_calibration`), seeds, avaliação pareada, orçamentos cgroup-v2.
+## Arquitetura e Escopo de Conflitos
 
-## O cenário
+![Arquitetura ASGARD](docs/asgard_architecture_ieee.png)
 
-Cenário canônico congelado (`greenran_fixed_baseline_v1`), com invariantes entre runs (`freeze_camera_vehicle_ue_counts`): **20 UEs** sobre macro LTE âncora + células mmWave em dual connectivity, três serviços disputando a mesma rede:
+![Escopo de Conflitos O-RAN](docs/asgard_conflicts_scope_ieee.png)
 
-| App | Domínio | UEs | Slice | SLA |
-|---|---|---|---|---|
-| App1 vigilância | Câmeras 4K | IMSI 1–3 | eMBB | throughput alvo 25 Mbps (aviso 30); latência 60 ms aviso / 80 ms violação |
-| App2 monitoramento | Sensores | IMSI 4–15 | mMTC | entrega ≥ 95%, perda ≤ 5%, latência ≤ 500 ms |
-| App3 veicular | Frota + ego | IMSI 16–20 | URLLC | GBR reservada no scheduler, escudo por UE |
+### Camada 1 — Simulador ns-3.42 e Acoplamento Temporal Físico (`ns-O-RAN-flexric/`)
 
-**Topologia MARL** (`greenran_fixed_marl_v1`) — 3 DUs lógicos, um agente TA-SAM cada: `du_camera_edge` (mix 85% eMBB / 10% mMTC / 5% URLLC), `du_sensor_mixed` (primária mMTC) e `du_vehicle_edge` (primária URLLC).
+- **Cenário C++:** `ns-O-RAN-flexric/mmwave-LENA-oran/scratch/Energy_saving_with_cell_utilization_scenario.cc` + `config/asgard_scenario.json`
+- **Topologia:** 1 célula LTE âncora (4G) + 7 células gNB mmWave 5G (`cell_id` 2..8, **3 setores/células** ativos no controle RIC), **21 UEs móveis** com tráfego misto eMBB/URLLC/IoT (`vehicles=0`), duração padrão **120 s** de tempo simulado e passo de decisão `delta_t_ms = 2000 ms` (**60 passos/episódio**).
+- **Atuação Física de `CellSleep`:** corte real no escalonador MAC DL+UL (`mmwave-flex-tti-mac-scheduler.cc` e `mmwave-enb-net-device.cc`) com modelo de energia nativo por eNB.
+- **Acoplamento Temporal Físico (v3):**
+  - `sleepTransitionEnergyJ = 180.0 J` por transição para/de `CellSleep`
+  - `sleepWakeDelayMs = 200 ms` de atraso de despertar da célula
+  - `reconfigSwitchEnergyJ = 45.0 J` por reconfiguração de parâmetros
+  - `pingPongPenaltyEnergyJ = 60.0 J` por oscilação de decisão em passos consecutivos (`ping_pong`)
+- **Ponte Síncrona em Tempo Simulado:** comunicação por Unix socket controlada estritamente pelo relógio simulado (`t_sim_ms`), sem viés de tempo real; a latência de parede de inferência é registrada separadamente em `inference_wall_ms.csv`.
+- **SLAs monitorados:** vazão mínima `thr >= 25.0 Mbps`, latência `p95 <= 100.0 ms`, entrega/sensibilidade `sens >= 0.95`.
 
-**Prioridades com preempção** (`priority_classes`): CRITICAL câmeras 50% de PRB · HIGH sensores 30% · NORMAL 15% · LOW background 5%.
+### Camada 2 — xApps Heurísticas e CMF Fiel (`src/asgard_xapps.py`, `src/asgard_cmf.py`, `src/asgard_truth_labeler.py`)
 
-**Dinâmica**: câmeras com off-time de 3 s; background on 1 s / off 10 s; veículos a 10–20 m/s com contexto de condução CARLA. Perfis de pressão nomeados e reprodutíveis por seed (`vehicle_stressed_safe`, `camera_blocked`, `tasam_training_balanced_v6`, …).
+- **3 xApps Base (Caixas-Pretas):** `es_txpower` (`tx_power_delta_db`), `es_cell_sleep` (`cell_sleep`) e `slicer_prb` (`slicer_prb_ratio`).
+- **`ControlLedger` + `FaithfulCMF`:** implementação fiel ao `O-RAN_CMF_CM2023` com detectores `DCD` (conflito direto), `ICD` (conflito indireto) e `PMon + ImCD` (conflito implícito), suportando grupos de parâmetros completos (`config/cmf_parameter_groups_complete.json`) e incompletos (`config/cmf_parameter_groups_incomplete.json`).
+- **Rotulador Offline Independente (`asgard_truth_labeler.py`):** gera rótulos de verdade pós-simulação para auditoria sem contaminação do loop online.
 
-## Arquitetura
+### Camada 3 — ARMD, Shadow Ensemble e Fail-Closed Gate (`src/asgard_armd.py`, `src/asgard_shadow.py`, `src/asgard_gate.py`)
 
-```
-CARLA ─┐
-ns-3 mmWave + agentes E2 ──SCTP──▶ FlexRIC nearRT-RIC ──▶ xApps C
-   │ traces CSV                        ▲                     │
-   ▼                                   │ A1 (JSON+ACK)       │ socket Unix + bundles v2/v3/v4
-csv_to_metrics (1 s) ──▶ /tmp ──▶ rapp_orchestrator (Non-RT, 5 s)
-   │                     ├─ RandomForest + retreino 2×/dia   ├─ Judge determinístico
-   │                     ├─ ARMD (GraphSAGE congelado)       ├─ TA-SAM shadow evaluator
-   └──▶ Data Lake SQLite ──▶ treino TA-SAM MARL ──▶ promoção em fases ──▶ controle
-```
+- **`ARMDGraphSAGE` (`models/armd_graphsage.pt`):** GNN GraphSAGE treinada no grafo de dependências células × parâmetros × KPIs para prever conflitos indiretos (ICD) antes da atuação (`Edge AUROC = 0.978`, `F1 = 0.9744`, *recall* de grupos omitidos = `0.8519`).
+- **`ShadowEnsemble` (`models/shadow_predictor.pt`):** ensemble de `M = 5` MLPs que estima para cada candidato `(estado, ação)` a probabilidade de violação de SLA (`SLA AUROC = 0.9416`, `z_margin = 0.0`) e energia esperada normalizada (`e_ref_j = 952.125 J`).
+- **`FailClosedGate`:** filtro determinístico de segurança; bloqueia candidatos acima do limiar de risco calibrado e aciona *fallback* seguro **`keep_current`** caso nenhum candidato ativo seja aprovado (`gate_fallback_rate` contabilizada separadamente).
 
-### Camada 1 — Simulação nativa (`ns-O-RAN-flexric/`)
+### Camada 4 — Espaço de Candidatos e Árbitros (`src/asgard_candidates.py`, `src/asgard_tasam.py`, `src/asgard_gateway.py`)
 
-Fork ns-3.42 O-RAN (`mmwave` + `nr`/5G-LENA + `sionna` + `oran-interface`/e2sim) com instrumentação própria:
+- **7 Slots Candidatos Discretos (`CAND_LABELS`):** com prioridade explícita para **`cmf_resolved` no slot 2** (antes de `only_*` e `merged_all_proposals`) e flag `is_cmf_resolved` computada antes da deduplicação.
+- **Árbitro Principal (`A4` — `argmin` Shadow + Gate):** seleciona, dentre os candidatos aprovados pelo `FailClosedGate`, a ação de menor energia prevista no `ShadowEnsemble`.
+- **Árbitro RL Sequencial (`A3` — `TA-SAM v3`, ablação):** política discreta **`Categorical(logits)`** sobre os 7 slots com máscara do Gate ativa no treino e na inferência (`SLOT_DIM = 21`, `CTX_DIM = 15` incluindo sinais ARMD/CMF e histórico temporal), otimizada com PPO + GAE (`gamma = 0.95`, `gae_lambda = 0.95`).
 
-- **Autoridade TA-SAM v4 no device mmWave**: fila `PendingTasamControl` (PREPARE/COMMIT/CLEAR/POWER) processada na thread da simulação — ack de transporte ≠ estado do rádio
-- **Envelope de símbolos** no scheduler flex-TTI: contabilidade *mandatory vs discretionary vs withheld*, políticas por UE (`minDlShareBp`), reserva GBR veicular com telemetria
-- **Modelo de energia nativo por eNB** (`mmwave-radio-energy-model-enb`) com registro causal dos cortes de potência
-- **E2 de verdade**: KPM CU-CP/CU-UP/DU via E2AP/SCTP (ASN.1), traces nativos `Tasam*`/`Vehicle*` por epoch
-- Contexto veicular 2D via ponte CARLA (`carla_bridge` + mapper IMSI↔veículo)
+---
 
-### Camada 2 — Near-RT RIC (`flexric/`)
+## Disciplina Experimental e Particionamento (`config/asgard_seeds.json`)
 
-FlexRIC 2.0.0 (EURECOM, E2AP v2) + xApps em C:
+Partições disjuntas geradas por SHA-256 para **zero vazamento de dados (*zero data leakage*)**:
 
-- `tasam_actuator` — escuta socket Unix, valida e traduz bundles v2/v3/v4 em **E2SM-RC** (estilos scheduler/mobility/energy; `SET_POWER`, `SLEEP_COMMIT`, `HANDOVER`)
-- `energy_saver`, `slicer`, vehicle safety — ciclo de vida gerenciado pelo rApp com cgroups v2
+- **`train`:** `20` seeds (treino de ARMD, Shadow Ensemble e rodadas PPO do TA-SAM)
+- **`val`:** `10` seeds (calibração G2, seleção de checkpoint e piloto G3)
+- **`test`:** `30` seeds (**selado** até aprovação explícita do Gate G4)
+- **`reserve`:** `10` seeds (**selado** pós-G0)
 
-### Camada 3 — Non-RT RIC (`src/`)
+Toda execução gera `manifest.json` obrigatório com hashes SHA-256 de binário, configuração, checkpoints e traces, com determinismo exato sob *Common Random Numbers* (CRN).
 
-O orquestrador (`rapp_orchestrator`, loop de 5 s) compõe especialistas independentes:
+---
 
-| Componente | Papel |
-|---|---|
-| Data Lake (SQLite, 25+ tabelas) | Persistência auditável: métricas, decisões, observações TA-SAM, conflitos, outcomes |
-| RandomForest (`rapp_ml_predictor`) | Decisão runtime + previsão de CVaR, retreino 2×/dia via manifest |
-| ARMD (`rapp_armd_runtime`) | GraphSAGE congelado classifica cenário (ALLOWED/CONDITIONAL/BLOCKED) — **só pode escalar severidade**, confiança mínima 0.85 (treinado sobre grafos tipados do sistema — ver seção ARMD) |
-| TA-SAM shadow (`rapp_marl_shadow`) | Avalia política MARL congelada contra o alocador vivo **sem atuar** |
-| Judge (`rapp_judge`) | Arbitragem determinística: prioridades de rede, ordem de segurança, reward V2X adaptativo |
-| A1 + AgentOpenRAN | Políticas JSON com ACK; intenções do usuário viram políticas técnicas |
-| Pattern Engine (`rapp_pattern_engine`) | Padrões de uso: sazonalidade por hora/dia da semana, janelas de baixa atividade e janelas ótimas de economia |
-| Trend Analysis (`rapp_trend_analysis`) | Regressão de latência e preempção preventiva (`should_preempt_energy`) antes da violação |
-| Alerts (`rapp_alerts`) | `SLA_VIOLATION_IMMINENT`, `XAPP_UNRESPONSIVE`, `LINK_QUALITY_DEGRADED` — cooldown e e-mail |
-| XAppManager | Ciclo de vida dos xApps com orçamentos cgroup-v2 |
+## Resultados Verificados (Gates G0 → G3 v3)
 
-### ARMD — o guardião que nasce dos grafos
+- **Gate G0:** CRN validado entre seeds e determinismo exato `4×`.
+- **Gate G1:** `12/12` execuções `OK` e determinismo exato `3×` em `B3`.
+- **Gate G2:** `6.120` transições de treino / `2.754` de validação; `ARMDGraphSAGE` (`AUROC = 0.978`, `F1 = 0.9744`), `ShadowEnsemble` (`SLA AUROC = 0.9416`), validação `A4` com `SLA = 1.0` e `30,8%` de economia energética.
+- **Gate G3 v3 — Piloto (`val[:5]`, 7 braços × 5 seeds + 2 réplicas = `37/37 OK`, determinismo `3× OK`):**
 
-O ARMD não é um classificador treinado em métricas soltas: ele é treinado sobre **grafos do próprio sistema**, construídos em duas frentes:
+| Braço | SLA Met | Sensor Delivery | Energia Pós-Warmup (J) | Economia vs B0 | Latência p95 máx (ms) | `switch_rate` | `ping_pong_rate` | Wall p95 (ms) |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| **B0** (Baseline) | 1,0000 | 0,9998 | 354.029,18 | 0,00% | 31,101 | 0,00% | 0,00% | 0,2311 |
+| **B1** (xApps livres) | 0,6059 | 0,9117 | 277.865,54 | +21,51% | 2000,0 | 92,88% | 27,06% | 0,4165 |
+| **B3** (CMF reativo) | 0,7863 | 0,9444 | 294.340,40 | +16,85% | 2000,0 | 87,91% | 18,89% | 0,7630 |
+| **A1** (sem ARMD + TA-SAM v3) | 1,0000 | 0,9998 | 354.056,18 | -0,01% | 31,101 | 0,20% | 0,00% | 4,7197 |
+| **A2** (CMF+ARMD+Gate) | 1,0000 | 0,9998 | 354.029,18 | 0,00% | 31,101 | 0,00% | 0,00% | 8,8353 |
+| **A3** (ASGARD + TA-SAM v3) | 1,0000 | 0,9998 | 354.056,18 | -0,01% | 31,101 | 0,20% | 0,00% | 8,9996 |
+| **A4** (**ASGARD + `argmin` Shadow+Gate**) | **1,0000** | **0,9998** | **248.339,42** | **+29,84%** | **31,101** | **3,59%** | **0,13%** | **11,3906** |
 
-- **Protocolo `article00`** — séries temporais + referência de grafo por seed (10 seeds: 42–47, 52, 53, 61, 62), com reconstrução temporal e de adjacência
-- **Datasets de conflitos** (subsets 50/150/450) — nós tipados (`agent / parameter / kpi / service / mitigation / arbiter`) ligados por arestas de interferência, com features de pressão P1–P7 e KPIs K1–K4
+- **Veredito Estatístico `A3` vs `A4` (*Bootstrap* IC 95%):** `delta_energy_savings_pct = -29,842% [-32,616%, -27,026%]`, `decision_recommendation = adopt_A4_argmin_primary_A3_ablation`. No ns-3 real, o `FailClosedGate` já filtra `78,06%` das propostas arriscadas, permitindo ao **`A4`** entregar **`+29,84%` de economia líquida** com **`100%` de SLA**, **`3,59%` de trocas** e **`0,13%` de *ping-pong***.
 
-O encoder é **GraphSAGE temporal em PyTorch puro** (sem DGL/PyG): aprende reconstruindo as séries (MSE) e **reconstruindo a própria adjacência do grafo** por correlação com threshold — ou seja, aprende a estrutura do sistema, não só seus valores. Um **link predictor** sobre o mesmo encoder detecta conflitos **diretos, indiretos e implícitos** entre agentes de IA: arestas que ainda nem aconteceram.
+---
 
-Em produção, o pacote híbrido roda **congelado** (`rapp_armd_runtime`): classifica o cenário vivo (ALLOWED/CONDITIONAL/BLOCKED) como assistente do rApp, com confiança mínima 0.85 e autoridade assimétrica — **só pode escalar severidade, nunca reduzir**. As adjacências que a GNN aprendeu ficam visíveis no dashboard `/conflicts`: arestas "quentes" confirmadas vs. baixo suporte.
-
-### Camada 4 — Infraestrutura auditável
-
-- **Orçamentos físicos cgroup-v2** por grupo: `simulator`, `ric_xapps`, `rapp_armd`, `tasam`, `collectors`
-- **Arm runner** de braços reprodutíveis (train_no_armd / rapp_only / combined / fixed_100_native / native_sleep_calibration) com provenance do binário ns-3
-- **Dispatcher autônomo** de campanhas + unidades systemd (piloto causal, calibração de energia, autochain v10)
-- **Observabilidade externa**: pushers InfluxDB/Grafana (`push/`), watchdog de xApps com heartbeat 30 s e restart em 60 s
-- IPC por sockets Unix + arquivos JSON com TTL e ack; portas E2 validadas sem colisão
-
-## Cadeia de segurança
-
-| Mecanismo | Garantia |
-|---|---|
-| Default `shadow_only` | MARL nunca atua sem promoção explícita |
-| Gate manual (`rapp_marl_control_gate`) | Aprovação humana com validade/expiração; exige readiness `shadow_outperforming` |
-| Trial canário (`rapp_control_trial`) | 10% do tráfego, rollback guard automático |
-| Escudo de SLA por UE (`tasam_safety_shield`) | Última linha de defesa — pode substituir a ação por 100% |
-| Piso SLA-only (`tasam_sla_floor`) | Máquina de estados: 100%→25%, passos de 10%, 3 janelas sadias, teto 1.15× |
-| Envelope dinâmico (`tasam_dynamic_floor`) | Descida de 5 pp só após 5 janelas sadias; recuo de 10 pp; **ledger assinado sha256** |
-| TTL + watchdog (`energy_command_protocol`) | Comando sem ack em 5 s → fallback `FULL_POWER` no xApp |
-| Guarda `real_only` | Transições válidas exigem PDCP real — sem proxy, sem stale |
-| Calibração nativa de sleep | Transação fail-closed drain→commit→readback, timeout 720 s |
-| Medidor de aprendizado (`tasam_learning_meter`) | Só decisão **aplicada** pontua; shadow/rejeitada não conta |
-| Autoridade externa (`greenran_external_network_authority`) | JSON editável pelo operador — juiz de última instância em empates/baixa confiança |
-
-## O loop, passo a passo
-
-1. ns-3 exporta KPM e traces nativos por epoch (associação RRC, PDCP, SINR veicular)
-2. `csv_to_metrics` (1 s) consolida com contexto CARLA → `/tmp` e Data Lake
-3. Orquestrador (5 s) compõe: padrões, tendência, previsão RF, veredito ARMD, avaliação shadow TA-SAM
-4. **Judge** arbitra as propostas por prioridade de rede e emite a decisão
-5. Decisão vira bundle versionado → `tasam_actuator` → **E2SM-RC** no rádio simulado
-6. Evidência volta: ack, readback, observações nativas, outcome do Judge → Data Lake
-7. Treino offline consome o Data Lake → novo checkpoint → ciclo de promoção recomeça
-
-## Trilhas científicas e avaliação
-
-O MARL segue o método **TA-SAM** (Lotfi et al., 2025 — *Task-Specific Sharpness-Aware O-RAN Resource Management Using MARL*), com três trilhas registradas (`config/tasam_drl_tracks.json`):
-
-- `greenran_tasam` — adaptação shadow ao cenário operacional (3 DUs acima)
-- `tasam_article_reproduction` — reprodução do artigo com coleta real ns-3 (200 UEs, 80 câmeras, 40 veículos, 6 gNBs)
-- `tasam_reference_base` — base de comparação metodológica
-
-Avaliação com rigor: braços em **pares determinísticos** (mesma seed, mesmo binário), seeds de campanha 45/46/47 com calibração física na seed 43, melhoria de **CVaR/P95** contra baseline congelado (`pre_fix_degraded_baseline`) e validação **fail-closed** do piloto V2X window90 — transição só existe com evidência nativa completa (PDCP real, ack E2, readback, feedback do Judge).
-
-## Estrutura
+## Estrutura do Repositório
 
 | Diretório | Conteúdo |
-|---|---|
-| `src/` | Plano de controle Python (orquestrador, Data Lake, ML, Judge, ARMD, TA-SAM, CARLA) |
-| `ns-O-RAN-flexric/` | Simulador ns-3.42 O-RAN instrumentado (mmwave, nr, oran-interface, e2sim) |
-| `flexric/` | FlexRIC 2.0.0 + xApps C custom |
-| `drlexp/`, `training/`, `models/` | TA-SAM MARL, RandomForest/GraphSAGE, pipelines e checkpoints |
-| `apps/` | App1 vigilância (4K), App2 monitoramento (sensores), App3 veicular |
-| `config/` | Runtime, SLAs, calibrações de energia, perfis TA-SAM/V2X |
-| `scripts/`, `monitoring/`, `systemd/` | Runtime, campanhas, watchdogs, serviços |
-| `tests/` | ~122 suítes pytest (contratos, gates, SLA, campanhas) |
-| `docs/` | ~45 documentos técnicos + [guia de instalação/debug](docs/GUIA_INSTALACAO_E_DEBUG.md) |
+| :--- | :--- |
+| `src/` | Gateway ASGARD, xApps, `ControlLedger`/`FaithfulCMF`, rotulador de verdade, `ARMDGraphSAGE`, `ShadowEnsemble`, `FailClosedGate`, gerador de candidatos e `TA-SAM v3` |
+| `scripts/` | Benchmarks G0, validação G1/G2, coleta de dados, treino offline/online PPO, seleção de checkpoints, piloto G3 (`run_asgard_g3_pilot.py`) e monitor ao vivo (`watch_asgard_v3.py`) |
+| `config/` | Configuração do cenário (`asgard_scenario.json`), partições SHA-256 (`asgard_seeds.json`), grupos de parâmetros CMF e interação de verdade |
+| `models/` | Checkpoints congelados (`armd_graphsage.pt`, `shadow_predictor.pt`, `tasam/*`) e relatórios de treino/calibração (`g2_training_report.json`, `g3_offline_report.json`, `g3_calibration.json`) |
+| `tests/` | Suítes `pytest` dos Gates G0–G3 (`test_asgard_g0.py` .. `test_asgard_g3.py`) |
+| `docs/` | Relatório técnico (`asgard_relatorio_tecnico_v3.md`), figuras IEEE (`.png`, `.svg`, `.pdf`) e fluxograma HTML |
+| `ns-O-RAN-flexric/` | Simulador ns-3.42 O-RAN instrumentado (`mmwave-LENA-oran`, `nr`, `oran-interface`, `e2sim`) |
+| `flexric/` | FlexRIC 2.0.0 + xApps em C |
 
-## Começo rápido
+---
+
+## Começo Rápido e Verificação
 
 ```bash
-# suíte de testes (o que a CI roda)
-./scripts/run_python_tests.sh
+# 1. Validar toda a suíte de testes unitários dos Gates G0–G3 (21 passed)
+pytest -q tests/test_asgard_g0.py tests/test_asgard_g1.py tests/test_asgard_g2.py tests/test_asgard_g3.py
 
-# runtime completo (RIC + ns-3 + xApps + rApp + dashboards)
-./run_greenran_complete.sh
+# 2. Acompanhar simulações do piloto G3 v3 em tempo real
+python3 scripts/watch_asgard_v3.py
 
-# dashboard web: http://127.0.0.1:5000
+# 3. Executar o piloto Gate G3 v3 (7 braços x 5 seeds val + 2 réplicas de determinismo)
+python3 scripts/run_asgard_g3_pilot.py --sim-time 120 --out-dir runs/g3_pilot_v3 --sel-dir runs/g3_selection_v3 --no-legacy-cache
 ```
 
-Instalação e debug do stack: [docs/GUIA_INSTALACAO_E_DEBUG.md](docs/GUIA_INSTALACAO_E_DEBUG.md) · [MANUAL_INSTALACAO_ORAN.md](MANUAL_INSTALACAO_ORAN.md) · [GUIA_DEBUG_NS3_FLEXRIC.md](GUIA_DEBUG_NS3_FLEXRIC.md)
+---
 
-## CI
+## Licença e Origem
 
-`greenran-ci` (GitHub Actions): pytest, `compileall`, `bash -n` em todos os shell scripts, validação de contratos científicos e de `config/*.json`.
+O stack de terceiros está incluído como diretórios comuns neste repositório:
 
-## Licença e origem
-
-O stack de terceiros está vendido como diretórios comuns neste repositório (snapshot de trabalho):
-
-- `ns-O-RAN-flexric/` — fork ns-3.42 O-RAN (inclui `mmwave-LENA-oran`, `e2sim-kpmv3`, `contrib/oran-interface`, `src/nr`)
-- `flexric/` — FlexRIC 2.0.0 (EURECOM) com xApps custom
-- `ns3-base/` — **não incluído**: ns-3 upstream vanilla, sem customização. Re-clonável com:
-  `git clone https://gitlab.com/nsnam/ns-3-dev.git ns3-base`
+- `ns-O-RAN-flexric/` — fork ns-3.42 O-RAN (`mmwave-LENA-oran`, `e2sim-kpmv3`, `contrib/oran-interface`, `src/nr`)
+- `flexric/` — FlexRIC 2.0.0 (EURECOM) com xApps customizadas
+- `ns3-base/` — não incluído (re-clonável com `git clone https://gitlab.com/nsnam/ns-3-dev.git ns3-base`)
 
 Os créditos e licenças de cada componente permanecem nos repositórios originais (Orange-OpenSource, MinaYonan123, EURECOM/mosaic5g, nsnam). Uso acadêmico e de pesquisa; segurança conforme [SETUP_SECURITY.md](SETUP_SECURITY.md).
